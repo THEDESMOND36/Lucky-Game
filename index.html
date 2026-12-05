@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucky Number Arcade</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: "Courier New", monospace; font-weight: bold;
+  color: #fff; text-align: center; background: linear-gradient(#060624, #35148c); background-attachment: fixed; overflow-x: hidden; }
+#sky span { position: fixed; bottom: -60px; z-index: -1; font-size: 40px; opacity: .45; animation: rise linear infinite; }
+@keyframes rise { to { transform: translateY(-115vh) rotate(360deg); } }
+header { display: flex; justify-content: space-between; padding: 12px 16px; }
+h1 { color: #ffc928; text-shadow: 4px 4px #7a2fd0; font-size: clamp(30px, 7vw, 52px); margin: 8px 0; }
+h2 { color: #ffc928; margin: 4px 0 8px; }
+main { max-width: 520px; margin: 0 auto; padding: 0 16px 40px; }
+.panel { background: #140f38; border: 4px solid #ffc928; border-radius: 10px; padding: 16px; }
+button, .btn, input { font: inherit; font-size: 18px; border-radius: 8px; }
+button, .btn { display: inline-block; border: 0; border-bottom: 5px solid rgba(0,0,0,.35); padding: 11px 18px;
+  margin: 5px; cursor: pointer; background: #4db4ff; color: #0b0826; font-weight: bold; text-decoration: none; }
+button:hover, .btn:hover { filter: brightness(1.15); transform: translateY(-2px); }
+button:disabled { filter: grayscale(.7); cursor: default; }
+.wide { display: block; width: 100%; margin: 10px 0; }
+.y { background: #ffc928; } .g { background: #42e66c; } .p { background: #ff5ca8; } .v { background: #b57bff; } .o { background: #ff9a2e; }
+input { width: 110px; padding: 8px; text-align: center; border: 3px solid #4db4ff; }
+.grid { display: grid; gap: 8px; margin: 10px auto; }
+.grid button { margin: 0; aspect-ratio: 1; font-size: 30px; padding: 0; background: #2c2466; color: #fff; }
+canvas { width: 100%; max-width: 400px; background: #060624; border: 3px solid #42e66c; touch-action: none; }
+.pad button { min-width: 70px; }
+small { display: block; opacity: .8; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<header><button class="y" onclick="show('menu')">Menu</button><div class="btn v" id="coins"></div></header>
+<main id="app"></main>
+<script>
+const DOWNLOAD = "https://github.com/THEDESMOND36/Lucky-Game/releases/latest/download/LuckyNumberArcade.exe";
+const app = document.getElementById("app");
+let data = { coins: 20, wins: [] };
+try { Object.assign(data, JSON.parse(localStorage.getItem("arcade")) || {}); } catch (e) {}
+let timer = null, current = "menu", keys = null;
+
+function save() {
+  try { localStorage.setItem("arcade", JSON.stringify(data)); } catch (e) {}
+  document.getElementById("coins").textContent = "Coins: " + data.coins;
+}
+function win(game, reward) {
+  if (!data.wins.includes(game)) data.wins.push(game);
+  data.coins += reward; save();
+}
+function spend(cost) { if (data.coins < cost) return false; data.coins -= cost; save(); return true; }
+const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const $ = id => document.getElementById(id);
+const say = text => { $("msg").textContent = text; };
+const bossOpen = () => ["guess", "snake", "ttt"].every(g => data.wins.includes(g));
+const lucky = () => 3 + Math.floor(Date.now() / 864e5) * 7 % 10;
+
+function show(name) {
+  clearTimeout(timer); keys = null; current = name;
+  screens[name]();
+  window.scrollTo(0, 0);
+}
+function panel(title, html) {
+  app.innerHTML = `<div class="panel"><h2>${title}</h2>${html}</div>`;
+}
+function numberForm(action) {
+  $("form").onsubmit = e => {
+    e.preventDefault();
+    const n = Number($("n").value); $("n").value = "";
+    action(n);
+  };
+}
+const FORM = `<form id="form"><input id="n" type="number" inputmode="numeric" aria-label="Your guess"> <button class="g">Guess</button></form><p id="msg"></p>`;
+
+const screens = {
+menu() {
+  const wins = ["guess", "snake", "ttt"].filter(g => data.wins.includes(g)).length;
+  app.innerHTML = `<h1>Lucky Number<br>Arcade</h1>
+    <p>Today's lucky number: <span style="color:#ffc928">${lucky()}</span><br><small>End Snake with this score for +30</small></p>
+    <button class="wide y" onclick="show('guess')">Sneaky Number</button>
+    <button class="wide g" onclick="show('snake')">Number Snake</button>
+    <button class="wide" onclick="show('ttt')">Vanishing Tic-Tac-Toe</button>
+    <button class="wide p" onclick="show('memory')">Memory Match</button>
+    <button class="wide v" onclick="show('boss')" ${bossOpen() ? "" : "disabled"}>${bossOpen() ? "Fight the Boss!" : `Boss locked (${wins}/3 wins)`}</button>
+    <a class="btn wide o" href="${DOWNLOAD}">Download for Windows</a>
+    <small>The Windows app is unsigned, so Windows may show a warning. Web and app progress are saved separately.</small>`;
+},
+
+guess() {
+  let number = rand(1, 50), tries = 0, low = 1, high = 50, done = false;
+  panel("Sneaky Number", `<p>Guess 1 to 50. After every 3 wrong guesses the number moves!</p>${FORM}
+    <p id="range"></p><button class="y" id="hint">Hint (10 coins)</button><button onclick="show('guess')">New Game</button>`);
+  const range = () => { $("range").textContent = `Range: ${low} to ${high} | Tries: ${tries}`; };
+  numberForm(n => {
+    if (done) return;
+    if (!Number.isInteger(n) || n < 1 || n > 50) return say("Type a whole number from 1 to 50.");
+    tries++;
+    if (n === number) {
+      done = true; const reward = Math.max(5, 30 - 3 * tries);
+      win("guess", reward); say(`Correct! +${reward} coins`);
+    } else {
+      let text = n < number ? "Too low!" : "Too high!";
+      if (n < number) low = Math.max(low, n + 1); else high = Math.min(high, n - 1);
+      if (tries % 3 === 0) {
+        const choices = [-2, -1, 1, 2].map(d => number + d).filter(x => x >= 1 && x <= 50);
+        number = choices[rand(0, choices.length - 1)];
+        low = Math.max(1, low - 2); high = Math.min(50, high + 2);
+        text += " The number moved!";
+      }
+      say(text);
+    }
+    range();
+  });
+  $("hint").onclick = () => {
+    if (done || high - low <= 4) return say("No hint needed right now.");
+    if (!spend(10)) return say("Not enough coins.");
+    const q = Math.floor((high - low) / 4);
+    low = Math.max(low, number - q); high = Math.min(high, number + q);
+    say("The range just got smaller."); range();
+  };
+  range();
+},
+
+snake() {
+  panel("Number Snake", `<p id="msg"></p><canvas id="c" width="400" height="400"></canvas>
+    <div class="pad"><button data-k="ArrowUp" aria-label="Up">&#9650;</button><br><button data-k="ArrowLeft" aria-label="Left">&#9664;</button><button data-k="ArrowDown" aria-label="Down">&#9660;</button><button data-k="ArrowRight" aria-label="Right">&#9654;</button></div>
+    <button class="g" onclick="show('snake')">Restart</button><small>Eat numbers in order. Arrows, WASD or buttons. Space pauses.</small>`);
+  const g = $("c").getContext("2d");
+  let body = [[5,10],[4,10],[3,10]], dir = [1,0], next = dir, score = 0, target = 1, foods = [], paused = false, over = false;
+  const hit = (list, x, y) => list.some(p => p[0] === x && p[1] === y);
+  function fill() {
+    for (let n = target; n < target + 3; n++) {
+      if (foods.some(f => f[2] === n)) continue;
+      let x, y; do { x = rand(0, 19); y = rand(0, 19); } while (hit(body, x, y) || hit(foods, x, y));
+      foods.push([x, y, n]);
+    }
+  }
+  function draw() {
+    g.clearRect(0, 0, 400, 400);
+    foods.forEach(([x, y, n]) => {
+      g.fillStyle = "#ff5ca8"; g.fillRect(x*20, y*20, 20, 20);
+      g.fillStyle = "#000"; g.font = "bold 13px monospace"; g.textAlign = "center"; g.fillText(n, x*20+10, y*20+15);
+    });
+    body.forEach(([x, y], i) => { g.fillStyle = i ? "#42e66c" : "#ffc928"; g.fillRect(x*20+1, y*20+1, 18, 18); });
+    say(`${over ? "GAME OVER. " : paused ? "PAUSED. " : ""}Eat: ${target}  Score: ${score}`);
+  }
+  function step() {
+    if (!paused) {
+      dir = next;
+      const x = body[0][0] + dir[0], y = body[0][1] + dir[1];
+      const food = foods.find(f => f[0] === x && f[1] === y);
+      const eating = food && food[2] === target;
+      const rest = eating ? body : body.slice(0, -1);
+      if (x < 0 || y < 0 || x > 19 || y > 19 || hit(rest, x, y)) {
+        over = true;
+        const today = new Date().toDateString();
+        const bonus = score === lucky() && data.daily !== today;
+        if (bonus) { data.daily = today; data.coins += 30; save(); }
+        draw(); if (bonus) say("Daily lucky number! +30 coins");
+        return;
+      }
+      body = [[x, y], ...rest];
+      if (food) {
+        foods = foods.filter(f => f !== food);
+        if (eating) {
+          score++; target++; data.coins += 2; save();
+          if (score === 5) win("snake", 10);
+        } else { data.coins = Math.max(0, data.coins - 3); save(); }
+        fill();
+      }
+    }
+    draw();
+    timer = setTimeout(step, Math.max(90, 190 - score * 5));
+  }
+  keys = key => {
+    if (key === " ") { paused = !paused; return draw(); }
+    const m = { arrowup:[0,-1], w:[0,-1], arrowdown:[0,1], s:[0,1], arrowleft:[-1,0], a:[-1,0], arrowright:[1,0], d:[1,0] }[key.toLowerCase()];
+    if (m && !paused && (m[0] !== -dir[0] || m[1] !== -dir[1])) next = m;
+  };
+  app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => keys && keys(b.dataset.k));
+  fill(); draw(); timer = setTimeout(step, 800);
+},
+
+ttt() {
+  const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  let moves = { X: [], O: [] }, turn = "X", over = false;
+  panel("Vanishing Tic-Tac-Toe", `<p>Only 3 marks each. The faded one vanishes next.</p><p id="msg">Your turn (X)</p>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);max-width:300px">${"<button></button>".repeat(9)}</div><button onclick="show('ttt')">New Round</button>`);
+  const cells = [...app.querySelectorAll(".grid button")];
+  const place = (m, i) => [...moves[m], i].slice(-3);
+  const wins = list => LINES.some(l => l.every(i => list.includes(i)));
+  function draw() {
+    cells.forEach((c, i) => {
+      const m = moves.X.includes(i) ? "X" : moves.O.includes(i) ? "O" : "";
+      c.textContent = m;
+      c.style.color = m === "X" ? "#ff5ca8" : "#4db4ff";
+      c.style.opacity = !over && m === turn && moves[m].length === 3 && moves[m][0] === i ? .4 : 1;
+    });
+  }
+  function play(i) {
+    moves[turn] = place(turn, i);
+    if (wins(moves[turn])) {
+      over = true;
+      if (turn === "X") { win("ttt", 20); say("You win! +20 coins"); } else say("The computer wins!");
+    } else { turn = turn === "X" ? "O" : "X"; say(turn === "X" ? "Your turn (X)" : "Computer thinking..."); }
+    draw();
+  }
+  function computer() {
+    const free = cells.map((_, i) => i).filter(i => !moves.X.includes(i) && !moves.O.includes(i));
+    const best = free.find(i => wins(place("O", i))) ?? free.find(i => wins(place("X", i)));
+    play(best ?? (free.includes(4) ? 4 : free[rand(0, free.length - 1)]));
+  }
+  cells.forEach((c, i) => c.onclick = () => {
+    if (over || turn !== "X" || moves.X.includes(i) || moves.O.includes(i)) return;
+    play(i); if (!over) timer = setTimeout(computer, 450);
+  });
+},
+
+memory() {
+  const values = [1,2,3,4,5,6,7,8,1,2,3,4,5,6,7,8];
+  for (let i = 15; i > 0; i--) { const j = rand(0, i); [values[i], values[j]] = [values[j], values[i]]; }
+  let open = [], done = new Set(), count = 0, busy = false, peeked = false;
+  panel("Memory Match", `<p id="msg">Moves: 0</p><div class="grid" style="grid-template-columns:repeat(4,1fr);max-width:340px">${"<button></button>".repeat(16)}</div>
+    <button class="y" id="peek">Peek (once)</button><button onclick="show('memory')">New Game</button>`);
+  const cards = [...app.querySelectorAll(".grid button")];
+  const draw = all => cards.forEach((c, i) => {
+    const up = all || done.has(i) || open.includes(i);
+    c.textContent = up ? values[i] : "?";
+    c.style.background = done.has(i) ? "#1f8a45" : up ? "#b8790a" : "#2c2466";
+  });
+  const hide = () => { open = []; busy = false; draw(); };
+  cards.forEach((c, i) => c.onclick = () => {
+    if (busy || done.has(i) || open.includes(i)) return;
+    open.push(i);
+    if (open.length === 2) {
+      say("Moves: " + ++count);
+      if (values[open[0]] === values[open[1]]) {
+        open.forEach(x => done.add(x)); open = [];
+        if (done.size === 16) { const r = Math.max(10, 40 - count); win("memory", r); say(`Cleared in ${count} moves! +${r} coins`); }
+      } else { busy = true; timer = setTimeout(hide, 800); }
+    }
+    draw();
+  });
+  $("peek").onclick = () => {
+    if (busy || peeked || done.size === 16) return;
+    peeked = busy = true; $("peek").disabled = true; draw(true);
+    timer = setTimeout(() => { busy = false; draw(); }, 1500);
+  };
+  draw();
+},
+
+boss() {
+  let number = rand(1, 100), left = 7, over = false;
+  panel("The Number Boss", `<p>Find my number from 1 to 100 in 7 tries.</p><h2 id="hearts" style="color:#ff5ca8"></h2>${FORM}<button onclick="show('boss')">Rematch</button>`);
+  const hearts = () => { $("hearts").textContent = "♥ ".repeat(left); };
+  numberForm(n => {
+    if (over) return;
+    if (!Number.isInteger(n) || n < 1 || n > 100) return say("Type a whole number from 1 to 100.");
+    if (n === number) { over = true; win("boss", 100); return say("You defeated the Boss! +100 coins"); }
+    left--; hearts();
+    if (!left) { over = true; return say(`I win! My number was ${number}.`); }
+    say(n < number ? "Wrong! Go higher." : "Wrong! Go lower.");
+  });
+  hearts();
+}
+};
+
+document.addEventListener("keydown", e => {
+  if (keys && (e.key === " " || e.key.startsWith("Arrow") || "wasdWASD".includes(e.key))) { e.preventDefault(); keys(e.key); }
+});
+"3 7 9 5 1 8 2 4 6 7".split(" ").forEach((n, i) => {
+  const s = document.createElement("span");
+  s.textContent = n; s.style.left = (i * 10 + 3) + "%";
+  s.style.color = ["#ffc928","#42e66c","#4db4ff","#ff5ca8"][i % 4];
+  s.style.animationDuration = (12 + i % 5 * 3) + "s"; s.style.animationDelay = -i * 2.3 + "s";
+  $("sky").appendChild(s);
+});
+save(); show("menu");
+</script>
+</body>
+</html>
