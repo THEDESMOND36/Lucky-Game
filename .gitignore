@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+arcade_save.json
+build/
+dist/
+*.spec
