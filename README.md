@@ -18,7 +18,7 @@ You need Python 3 with Tkinter. No other packages are required.
     python main.py
 
 ## Credits
-Built with help from Claude (AI).
+Took help from claude in building it.
 
 ## Build a Windows exe
 Double-click `build.bat`. The game appears in the `dist` folder.
