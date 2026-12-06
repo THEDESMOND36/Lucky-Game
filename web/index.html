@@ -145,6 +145,7 @@ small { display: block; opacity: .8; margin-top: 10px; }
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
+(function () {
 const DOWNLOAD = "https://github.com/THEDESMOND36/Lucky-Game/releases/latest/download/LuckyNumberArcade.exe";
 const app = document.getElementById("app");
 let data = { coins: 20, wins: [] };
@@ -1029,6 +1030,9 @@ if (data.wins.length) unlock("first_win");
 if (data.wins.includes("ttt")) unlock("tactician");
 if (data.wins.includes("boss")) unlock("boss");
 save(); show("menu");
+// inline onclick="show(...)" buttons are the only thing the page needs from outside
+window.show = show;
+})();
 </script>
 </body>
 </html>
