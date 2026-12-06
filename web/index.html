@@ -149,7 +149,7 @@ const DOWNLOAD = "https://github.com/THEDESMOND36/Lucky-Game/releases/latest/dow
 const app = document.getElementById("app");
 let data = { coins: 20, wins: [] };
 try { Object.assign(data, JSON.parse(localStorage.getItem("arcade")) || {}); } catch (e) {}
-let timer = null, current = "menu", keys = null;
+let timer = null, current = "menu", keys = null, cleanup = null;
 
 function save() {
   try { localStorage.setItem("arcade", JSON.stringify(data)); } catch (e) {}
@@ -354,6 +354,7 @@ async function loadBoard(tab) {
 
 function show(name) {
   clearTimeout(timer); keys = null; current = name;
+  if (cleanup) { const c = cleanup; cleanup = null; c(); }
   screens[name]();
   window.scrollTo(0, 0);
 }
@@ -396,6 +397,293 @@ function gameGrid(wins) {
   const boss = bossOpen() ? card("boss")
     : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage"><div class="logo">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
   return `<div class="games">${["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction"].map(id => card(id)).join("")}${boss}</div>`;
+}
+
+// ---------- Vanishing Tic-Tac-Toe: game modes and online play ----------
+const ROOM_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // no look-alike characters
+const TURN_SECONDS = 30, SEARCH_SECONDS = 10, ONLINE_WINS_PER_DAY = 5;
+const roomCode = () => Array.from({ length: 4 }, () => ROOM_CHARS[rand(0, ROOM_CHARS.length - 1)]).join("");
+const newId = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+const myName = () => data.profile ? data.profile.name : "Player";
+const myAvatar = () => data.profile ? data.profile.avatar : 0;
+let tttCfg = { mode: "ai" };
+const playTTT = cfg => { tttCfg = cfg; show("tttplay"); };
+
+// online wins pay coins, but only a few per day so two accounts can't farm each other
+function onlineReward() {
+  const today = new Date().toDateString();
+  if (!data.tttOnline || data.tttOnline.date !== today) data.tttOnline = { date: today, n: 0 };
+  if (data.tttOnline.n >= ONLINE_WINS_PER_DAY) return false;
+  data.tttOnline.n++; return true;
+}
+
+// Matchmaking lobby. Waiting players sit in a shared Realtime presence list. Players are
+// paired in sorted-id order; the first of each pair sends an invite, the other accepts,
+// and the inviter confirms. Only after the confirm do both leave the lobby, so two
+// players can never end up matched with different opponents.
+function joinLobby(db, me, onMatch, onError) {
+  const lobby = db.channel("ttt-lobby", { config: { presence: { key: me.id } } });
+  let state = "waiting", pending = null, holding = null, tick = null, stopped = false;
+  const send = payload => lobby.send({ type: "broadcast", event: "mm", payload });
+  const metaOf = key => { const a = lobby.presenceState()[key]; return (a && a[a.length - 1]) || {}; };
+  const info = key => ({ name: String(metaOf(key).name || "Player").slice(0, 16), avatar: Number(metaOf(key).avatar) || 0 });
+  const waiting = () => Object.keys(lobby.presenceState()).filter(k => metaOf(k).state === "waiting").sort();
+  const expire = (get, clear) => { const room = get().room; setTimeout(() => { if (get() && get().room === room) clear(); }, 3000); };
+
+  function tryPair() {
+    if (stopped || state !== "waiting" || pending || holding) return;
+    const list = waiting(), i = list.indexOf(me.id);
+    if (i < 0 || i % 2 || !list[i + 1]) return;          // only the first of each pair invites
+    const to = list[i + 1], room = me.id.slice(0, 8) + Date.now().toString(36);
+    pending = { to, room };
+    send({ type: "invite", from: me.id, to, room });
+    expire(() => pending, () => { pending = null; });
+  }
+  function commit(room, role, opp) {
+    if (state !== "waiting") return;
+    state = "matched"; clearInterval(tick);
+    lobby.untrack();
+    onMatch({ room, role, opp });
+  }
+  lobby.on("broadcast", { event: "mm" }, ({ payload: m }) => {
+    if (stopped || !m || m.to !== me.id || state !== "waiting") return;
+    if (m.type === "invite") {
+      if (holding || pending) return;
+      holding = { room: m.room, from: m.from };
+      send({ type: "accept", from: me.id, to: m.from, room: m.room });
+      expire(() => holding, () => { holding = null; });
+    } else if (m.type === "accept") {
+      if (!pending || pending.room !== m.room || pending.to !== m.from || holding)
+        return send({ type: "reject", from: me.id, to: m.from, room: m.room });
+      pending = null;
+      send({ type: "confirm", from: me.id, to: m.from, room: m.room });
+      commit(m.room, "X", info(m.from));
+    } else if (m.type === "confirm") {
+      if (!holding || holding.room !== m.room || holding.from !== m.from) return;
+      holding = null;
+      commit(m.room, "O", info(m.from));
+    } else if (m.type === "reject") {
+      if (pending && pending.room === m.room) pending = null;
+    }
+  });
+  lobby.on("presence", { event: "sync" }, tryPair);
+  lobby.subscribe(async status => {
+    if (stopped) return;
+    if (status === "SUBSCRIBED") {
+      await lobby.track({ name: me.name, avatar: me.avatar, state: "waiting" });
+      tryPair(); tick = setInterval(tryPair, 1500);
+    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") onError();
+  });
+  return { stop() {
+    if (stopped) return;
+    stopped = true; clearInterval(tick);
+    try { lobby.untrack(); } catch (e) {}
+    setTimeout(() => db.removeChannel(lobby), 500);      // let a last confirm message go out first
+  } };
+}
+
+// One private two-player channel (used for room codes and for matched online games)
+function openGameChannel(db, name, me, h) {
+  const ch = db.channel(name, { config: { presence: { key: me.id } } });
+  let closed = false;
+  ch.on("broadcast", { event: "g" }, ({ payload }) => { if (!closed) h.onMsg(payload || {}); });
+  ch.on("presence", { event: "sync" }, () => { if (!closed) h.onPresence(ch.presenceState()); });
+  ch.subscribe(async status => {
+    if (closed) return;
+    if (status === "SUBSCRIBED") await ch.track(me.meta);
+    else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") h.onError();
+  });
+  return {
+    send: payload => { if (!closed) ch.send({ type: "broadcast", event: "g", payload }); },
+    close() { if (closed) return; closed = true; db.removeChannel(ch); }
+  };
+}
+
+function tttGame(cfg) {
+  const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const net = cfg.mode === "room" || cfg.mode === "online";
+  const solo = cfg.mode === "ai" || cfg.mode === "bot";
+  const local = cfg.mode === "local";
+  const myId = newId();
+  let me = net ? cfg.role : "X", oppInfo = cfg.opp || null, oppKey = null, oppHere = true;
+  let moves = { X: [], O: [] }, turn = "X", over = false, played = 0, started = !net, deadline = 0;
+  let chan = null, tick = null, leaveTimer = null, joinTimer = null, wantRematch = false, oppRematch = false;
+  const other = s => s === "X" ? "O" : "X";
+  const oppName = () => oppInfo ? oppInfo.name : "Opponent";
+  const host = cfg.mode === "room" && cfg.role === "X";
+
+  panel("Vanishing Tic-Tac-Toe", `<p id="who"></p><p id="msg"></p>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);max-width:300px">${"<button></button>".repeat(9)}</div>
+    ${host ? `<button class="y" id="sharecode">Share invite</button>` : ""}
+    <button class="g" id="again"${net ? " disabled" : ""}>${net ? "Rematch" : "New Round"}</button>
+    ${cfg.mode === "online" ? `<button class="o" id="fresh" style="display:none" onclick="show('tttsearch')">Find new match</button>` : ""}
+    <button onclick="show('ttt')">Back</button>
+    <small>Only 3 marks each. The faded one vanishes next.</small>`);
+  const cells = [...app.querySelectorAll(".grid button")];
+  const place = (m, i) => [...moves[m], i].slice(-3);
+  const wins = list => LINES.some(l => l.every(i => list.includes(i)));
+  const taken = i => moves.X.includes(i) || moves.O.includes(i);
+  const mine = () => local || (started && turn === me);
+
+  function showWho() {
+    const room = cfg.mode === "room" ? `Room <span style="color:#ffc928;font-size:26px">${cfg.code}</span><br>` : "";
+    const note = cfg.note ? `${safe(cfg.note)}<br>` : "";
+    const line = local ? "Player 1 (X) vs Player 2 (O)"
+      : solo ? "You (X) vs Computer (O)"
+      : oppInfo ? `You (${me}) vs ${AVATARS[oppInfo.avatar] || ""} ${safe(oppInfo.name)} (${other(me)})` : "";
+    $("who").innerHTML = room + note + line;
+  }
+  function draw() {
+    cells.forEach((c, i) => {
+      const m = moves.X.includes(i) ? "X" : moves.O.includes(i) ? "O" : "";
+      c.textContent = m;
+      c.style.color = m === "X" ? "#ff5ca8" : "#4db4ff";
+      c.style.opacity = !over && m === turn && moves[m].length === 3 && moves[m][0] === i ? .4 : 1;
+    });
+  }
+  function status() {
+    if (over || !started) return;
+    const secs = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    if (local) say(`Player ${turn === "X" ? 1 : 2}'s turn (${turn})`);
+    else if (solo) say(turn === me ? "Your turn (X)" : "Computer thinking...");
+    else say(turn === me ? `Your turn (${me}) - ${secs}s` : `${oppName()}'s turn (${turn}) - ${secs}s`);
+  }
+  function startTurn() { deadline = Date.now() + TURN_SECONDS * 1000; draw(); status(); }
+
+  function finish(winner, why) {
+    if (over) return;
+    over = true; clearInterval(tick); clearTimeout(leaveTimer); draw();
+    if (local) say(`Player ${winner === "X" ? 1 : 2} (${winner}) wins!`);
+    else if (solo) {
+      if (winner !== "X") say("The computer wins!");
+      else if (cfg.mode === "ai") {
+        win("ttt", 20); say("You win! +20 coins"); report("ttt", { moves: played });
+        offerShare("I beat the computer at Vanishing Tic-Tac-Toe on Lucky Number Arcade! Can you?");
+      } else say("You win! (No coins in matches against the fallback computer.)");
+    } else {
+      const won = winner === me;
+      let text = won ? "You win!" : `${oppName()} wins!`;
+      if (why === "left") text = `${oppName()} left the match. You win!`;
+      if (why === "forfeit") text = `${oppName()} gave up. You win!`;
+      if (why === "optime") text = `${oppName()} ran out of time. You win!`;
+      if (why === "time") text = "You ran out of time. You lose.";
+      if (won && cfg.mode === "online" && played >= 5 && onlineReward()) { win("tttonline", 15); text += " +15 coins"; }
+      say(text);
+      if (won && cfg.mode === "online") offerShare("I beat a player online at Vanishing Tic-Tac-Toe on Lucky Number Arcade! Can you?");
+      $("again").disabled = !oppHere || why === "left";
+      if ($("fresh")) $("fresh").style.display = "";
+    }
+  }
+  function play(i) {
+    moves[turn] = place(turn, i); played++;
+    if (wins(moves[turn])) return finish(turn);
+    turn = other(turn); startTurn();
+  }
+  function computer() {
+    if (over) return;
+    const free = cells.map((_, i) => i).filter(i => !taken(i));
+    const best = free.find(i => wins(place("O", i))) ?? free.find(i => wins(place("X", i)));
+    play(best ?? (free.includes(4) ? 4 : free[rand(0, free.length - 1)]));
+  }
+  cells.forEach((c, i) => c.onclick = () => {
+    if (over || !mine() || taken(i)) return;
+    if (net && chan) chan.send({ t: "move", cell: i, n: played });
+    play(i);
+    if (solo && !over) timer = setTimeout(computer, 450);
+  });
+
+  // ----- online parts -----
+  function clock() {
+    if (over || !started) return;
+    const left = deadline - Date.now();
+    if (turn === me && left <= 0) { if (chan) chan.send({ t: "forfeit", why: "time" }); return finish(other(me), "time"); }
+    if (turn !== me && left <= -5000) return finish(me, "optime");   // a little grace for lag
+    status();
+  }
+  function begin() {
+    started = true; clearTimeout(joinTimer);
+    if ($("sharecode")) $("sharecode").style.display = "none";
+    showWho(); startTurn(); tick = setInterval(clock, 500);
+  }
+  function restart() {
+    me = other(me); moves = { X: [], O: [] }; turn = "X"; over = false; played = 0;
+    wantRematch = oppRematch = false;
+    $("again").disabled = true;
+    if ($("fresh")) $("fresh").style.display = "none";
+    const old = $("shareBox"); if (old) old.remove();
+    showWho(); startTurn(); tick = setInterval(clock, 500);
+  }
+  function shutdown() {
+    clearTimeout(leaveTimer);
+    if (chan) { const c = chan; chan = null; setTimeout(() => c.close(), 300); }
+  }
+  function fail(text) {
+    over = true; clearTimeout(joinTimer); clearInterval(tick); say(text);
+    if ($("fresh")) $("fresh").style.display = "";
+    shutdown();
+  }
+  function onPresence(st) {
+    const metaOf = k => { const a = st[k]; return (a && a[a.length - 1]) || {}; };
+    if (!oppKey) {
+      const others = Object.keys(st).filter(k => k !== myId);
+      if (cfg.mode === "room" && cfg.role === "O" && others.some(k => metaOf(k).role === "O")) return fail("That room is full.");
+      const k = others.find(k => metaOf(k).role === other(me));
+      if (!k) return;
+      oppKey = k;
+      oppInfo = { name: String(metaOf(k).name || "Player").slice(0, 16), avatar: Number(metaOf(k).avatar) || 0 };
+      begin();
+    }
+    oppHere = !!st[oppKey];
+    if (over) { if (!oppHere && $("again")) $("again").disabled = true; return; }
+    if (!oppHere) { if (!leaveTimer) leaveTimer = setTimeout(() => finish(me, "left"), 6000); }
+    else { clearTimeout(leaveTimer); leaveTimer = null; }
+  }
+  function onMsg(m) {
+    if (m.t === "move") {
+      if (!started || over || turn === me || m.n !== played || !Number.isInteger(m.cell) || m.cell < 0 || m.cell > 8 || taken(m.cell)) return;
+      play(m.cell);
+    } else if (m.t === "forfeit") {
+      if (started && !over) finish(me, m.why === "time" ? "optime" : "forfeit");
+    } else if (m.t === "rematch") {
+      oppRematch = true;
+      if (over && wantRematch) restart();
+      else if (over) say(`${oppName()} wants a rematch!`);
+    }
+  }
+  $("again").onclick = () => {
+    if (!net) return playTTT(cfg);
+    if (!chan || !oppHere) return say(`${oppName()} left the match.`);
+    wantRematch = true; $("again").disabled = true; chan.send({ t: "rematch" });
+    if (oppRematch) restart(); else say(`Waiting for ${oppName()} to accept the rematch...`);
+  };
+  if ($("sharecode")) $("sharecode").onclick = async () => {
+    const text = `Join my Vanishing Tic-Tac-Toe game on Lucky Number Arcade! Room code: ${cfg.code}`, link = siteLink();
+    try {
+      if (navigator.share) await navigator.share({ text, url: link || undefined });
+      else { await navigator.clipboard.writeText(link ? text + " " + link : text); $("sharecode").textContent = "Copied!"; }
+    } catch (e) {}
+  };
+
+  showWho();
+  if (!net) startTurn();
+  else {
+    const db = database();
+    if (!db) fail("Online play isn't connected yet.");
+    else {
+      chan = openGameChannel(db, "ttt-" + (cfg.mode === "room" ? "room-" + cfg.code : cfg.room),
+        { id: myId, meta: { name: myName(), avatar: myAvatar(), role: me } },
+        { onMsg, onPresence, onError: () => { if (!started && !over) fail("Couldn't connect. Check your connection and try again."); } });
+      if (host) say("Share the code and wait for your friend to join...");
+      else if (cfg.mode === "room") say(`Joining room ${cfg.code}...`);
+      else say("Connecting to your opponent...");
+      if (!host) joinTimer = setTimeout(() => { if (!oppKey && !over) fail(cfg.mode === "room" ? `Nobody is in room ${cfg.code}. Check the code.` : "Your opponent didn't connect. Try again."); }, cfg.mode === "room" ? 6000 : 12000);
+    }
+  }
+  cleanup = () => {
+    clearInterval(tick); clearTimeout(joinTimer);
+    if (chan && started && !over) chan.send({ t: "forfeit" });
+    shutdown();
+  };
 }
 
 const screens = {
@@ -575,39 +863,51 @@ snake() {
 },
 
 ttt() {
-  const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-  let moves = { X: [], O: [] }, turn = "X", over = false, played = 0;
-  panel("Vanishing Tic-Tac-Toe", `<p>Only 3 marks each. The faded one vanishes next.</p><p id="msg">Your turn (X)</p>
-    <div class="grid" style="grid-template-columns:repeat(3,1fr);max-width:300px">${"<button></button>".repeat(9)}</div><button onclick="show('ttt')">New Round</button>`);
-  const cells = [...app.querySelectorAll(".grid button")];
-  const place = (m, i) => [...moves[m], i].slice(-3);
-  const wins = list => LINES.some(l => l.every(i => list.includes(i)));
-  function draw() {
-    cells.forEach((c, i) => {
-      const m = moves.X.includes(i) ? "X" : moves.O.includes(i) ? "O" : "";
-      c.textContent = m;
-      c.style.color = m === "X" ? "#ff5ca8" : "#4db4ff";
-      c.style.opacity = !over && m === turn && moves[m].length === 3 && moves[m][0] === i ? .4 : 1;
-    });
-  }
-  function play(i) {
-    moves[turn] = place(turn, i); played++;
-    if (wins(moves[turn])) {
-      over = true;
-      if (turn === "X") { win("ttt", 20); say("You win! +20 coins"); report("ttt", { moves: played }); offerShare("I beat the computer at Vanishing Tic-Tac-Toe on Lucky Number Arcade! Can you?"); } else say("The computer wins!");
-    } else { turn = turn === "X" ? "O" : "X"; say(turn === "X" ? "Your turn (X)" : "Computer thinking..."); }
-    draw();
-  }
-  function computer() {
-    const free = cells.map((_, i) => i).filter(i => !moves.X.includes(i) && !moves.O.includes(i));
-    const best = free.find(i => wins(place("O", i))) ?? free.find(i => wins(place("X", i)));
-    play(best ?? (free.includes(4) ? 4 : free[rand(0, free.length - 1)]));
-  }
-  cells.forEach((c, i) => c.onclick = () => {
-    if (over || turn !== "X" || moves.X.includes(i) || moves.O.includes(i)) return;
-    play(i); if (!over) timer = setTimeout(computer, 450);
+  const online = !!database();
+  panel("Vanishing Tic-Tac-Toe", `<p>Only 3 marks each. The faded one vanishes next.</p>
+    <button class="wide g" data-m="ai">&#129302; vs Computer<small>Earns coins and counts for challenges</small></button>
+    <button class="wide y" data-m="local">&#128107; Pass &amp; Play<small>Two players, one device</small></button>
+    <button class="wide v" data-m="room"${online ? "" : " disabled"}>&#128279; Friend on another device<small>Share a 4-letter room code</small></button>
+    <button class="wide p" data-m="online"${online ? "" : " disabled"}>&#127760; Online match<small>Matched with a player, or the computer after ${SEARCH_SECONDS} seconds</small></button>
+    ${online ? "" : "<small>The online modes need the leaderboard connection, which isn't set up here.</small>"}`);
+  app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
+    const m = b.dataset.m;
+    if (m === "room") show("tttroom"); else if (m === "online") show("tttsearch"); else playTTT({ mode: m });
   });
 },
+
+tttroom() {
+  panel("Play a Friend Online", `<p>Create a room and share the code, or enter your friend's code.</p>
+    <button class="wide g" id="make">Create room</button><p>or</p>
+    <input id="code" maxlength="4" placeholder="CODE" aria-label="Room code" style="text-transform:uppercase"> <button class="y" id="join">Join</button>
+    <p id="msg"></p><button onclick="show('ttt')">Back</button>`);
+  $("make").onclick = () => playTTT({ mode: "room", role: "X", code: roomCode() });
+  $("join").onclick = () => {
+    const code = $("code").value.trim().toUpperCase();
+    if (!new RegExp(`^[${ROOM_CHARS}]{4}$`).test(code)) return say("Enter the 4-character code (it has no O, I, L, 0 or 1).");
+    playTTT({ mode: "room", role: "O", code });
+  };
+},
+
+tttsearch() {
+  const db = database();
+  panel("Online Match", `<p id="msg"></p><button onclick="show('ttt')">Cancel</button>`);
+  if (!db) return say("Online play isn't connected yet.");
+  let left = SEARCH_SECONDS, done = false;
+  const fallback = note => { if (done) return; done = true; playTTT({ mode: "bot", note }); };
+  const mm = joinLobby(db, { id: newId(), name: myName(), avatar: myAvatar() },
+    match => { if (done) return; done = true; playTTT({ mode: "online", room: match.room, role: match.role, opp: match.opp }); },
+    () => fallback("Couldn't reach the online lobby, so you're playing the computer. No coins in this match."));
+  const t = setInterval(() => {
+    left--;
+    if (left <= 0) fallback(`No players found in ${SEARCH_SECONDS} seconds, so you're playing the computer. No coins in this match.`);
+    else say(`Looking for an opponent... ${left}s`);
+  }, 1000);
+  say(`Looking for an opponent... ${left}s`);
+  cleanup = () => { clearInterval(t); mm.stop(); };
+},
+
+tttplay() { tttGame(tttCfg); },
 
 memory() {
   const values = [1,2,3,4,5,6,7,8,1,2,3,4,5,6,7,8];
