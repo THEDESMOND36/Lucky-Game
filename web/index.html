@@ -46,6 +46,7 @@ small { display: block; opacity: .8; margin-top: 10px; }
 .tabs button { font-size: 14px; padding: 8px 10px; background: #2c2466; color: #fff; }
 .tabs button.on { background: #ffc928; color: #0b0826; }
 #name { width: 100%; max-width: 280px; }
+#shareBox { margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -133,6 +134,31 @@ function dailyCard() {
     ? `<div class="done"><span>&#10004;</span><span>${c.text}</span><span>Done</span></div>`
     : `<div><span>&#9675;</span><span>${c.text}</span><span>+${REWARD}</span></div>`).join("")}
     <small>${count === 3 ? "All done! " : ""}New challenges every day.</small></div>`;
+}
+
+// ---------- score sharing ----------
+function siteLink() { return location.protocol.startsWith("http") ? location.origin + location.pathname : ""; }
+function offerShare(text) {
+  const box = document.querySelector(".panel");
+  if (!box) return;
+  const old = $("shareBox"); if (old) old.remove();
+  const wrap = document.createElement("div");
+  wrap.id = "shareBox";
+  const b = document.createElement("button");
+  b.className = "o"; b.textContent = "Share my score";
+  const reset = () => setTimeout(() => { b.textContent = "Share my score"; }, 2500);
+  b.onclick = async () => {
+    const link = siteLink();
+    try {
+      if (navigator.share) { await navigator.share({ text, url: link || undefined }); return; }
+      await navigator.clipboard.writeText(link ? text + " " + link : text);
+      b.textContent = "Copied! Paste it anywhere"; reset();
+    } catch (e) {
+      if (e && e.name === "AbortError") return;   // player closed the share menu
+      b.textContent = "Couldn't share. Try again"; reset();
+    }
+  };
+  wrap.appendChild(b); box.appendChild(wrap);
 }
 
 // ---------- achievements ----------
@@ -336,6 +362,7 @@ guess() {
     if (n === number) {
       done = true; const reward = Math.max(5, 30 - 3 * tries);
       win("guess", reward); say(`Correct! +${reward} coins`); report("guess", { tries, hinted });
+      offerShare(`I guessed the sneaky number in ${tries} ${tries === 1 ? "try" : "tries"} on Lucky Number Arcade! Can you beat me?`);
     } else {
       let text = n < number ? "Too low!" : "Too high!";
       if (n < number) low = Math.max(low, n + 1); else high = Math.min(high, n - 1);
@@ -396,6 +423,7 @@ snake() {
         const bonus = score === lucky() && data.daily !== today;
         if (bonus) { data.daily = today; data.coins += 30; save(); }
         draw(); if (bonus) say("Daily lucky number! +30 coins");
+        if (score > 0) offerShare(`I scored ${score} in Number Snake on Lucky Number Arcade! Can you beat me?`);
         return;
       }
       body = [[x, y], ...rest];
@@ -441,7 +469,7 @@ ttt() {
     moves[turn] = place(turn, i); played++;
     if (wins(moves[turn])) {
       over = true;
-      if (turn === "X") { win("ttt", 20); say("You win! +20 coins"); report("ttt", { moves: played }); } else say("The computer wins!");
+      if (turn === "X") { win("ttt", 20); say("You win! +20 coins"); report("ttt", { moves: played }); offerShare("I beat the computer at Vanishing Tic-Tac-Toe on Lucky Number Arcade! Can you?"); } else say("The computer wins!");
     } else { turn = turn === "X" ? "O" : "X"; say(turn === "X" ? "Your turn (X)" : "Computer thinking..."); }
     draw();
   }
@@ -476,7 +504,8 @@ memory() {
       say("Moves: " + ++count);
       if (values[open[0]] === values[open[1]]) {
         open.forEach(x => done.add(x)); open = [];
-        if (done.size === 16) { const r = Math.max(10, 40 - count); win("memory", r); say(`Cleared in ${count} moves! +${r} coins`); report("memory", { moves: count, peeked }); }
+        if (done.size === 16) { const r = Math.max(10, 40 - count); win("memory", r); say(`Cleared in ${count} moves! +${r} coins`); report("memory", { moves: count, peeked });
+      offerShare(`I cleared Memory Match in ${count} moves on Lucky Number Arcade! Can you beat me?`); }
       } else { busy = true; timer = setTimeout(hide, 800); }
     }
     draw();
@@ -496,7 +525,7 @@ boss() {
   numberForm(n => {
     if (over) return;
     if (!Number.isInteger(n) || n < 1 || n > 100) return say("Type a whole number from 1 to 100.");
-    if (n === number) { over = true; win("boss", 100); return say("You defeated the Boss! +100 coins"); }
+    if (n === number) { over = true; win("boss", 100); offerShare("I defeated the Number Boss on Lucky Number Arcade! Can you?"); return say("You defeated the Boss! +100 coins"); }
     left--; hearts();
     if (!left) { over = true; return say(`I win! My number was ${number}.`); }
     say(n < number ? "Wrong! Go higher." : "Wrong! Go lower.");
