@@ -28,12 +28,33 @@ input { width: 110px; padding: 8px; text-align: center; border: 3px solid #4db4f
 canvas { width: 100%; max-width: 400px; background: #060624; border: 3px solid #42e66c; touch-action: none; }
 .pad button { min-width: 70px; }
 small { display: block; opacity: .8; margin-top: 10px; }
+.daily { margin: 12px 0; padding: 12px; text-align: left; }
+.daily h2 { text-align: center; font-size: 20px; }
+.daily div { display: flex; gap: 10px; padding: 7px 0; font-size: 15px; }
+.daily span:last-child { margin-left: auto; color: #ffc928; white-space: nowrap; }
+.daily .done { color: #42e66c; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(92%, 420px);
+  background: #42e66c; color: #0b0826; padding: 14px; border-radius: 10px; z-index: 5; }
+#toast:empty { display: none; }
+#toast { white-space: pre-line; }
+.row { display: flex; gap: 10px; align-items: center; text-align: left; padding: 8px; margin: 6px 0; background: #2c2466; border-radius: 8px; font-size: 15px; }
+.row span:last-child { margin-left: auto; color: #ffc928; white-space: nowrap; }
+.row.me { outline: 3px solid #42e66c; }
+.row.locked { opacity: .55; }
+.avatars button { font-size: 26px; padding: 6px 10px; background: #2c2466; }
+.avatars button.on { background: #ffc928; }
+.tabs button { font-size: 14px; padding: 8px 10px; background: #2c2466; color: #fff; }
+.tabs button.on { background: #ffc928; color: #0b0826; }
+#name { width: 100%; max-width: 280px; }
 </style>
 </head>
 <body>
 <div id="sky"></div>
 <header><button class="y" onclick="show('menu')">Menu</button><div class="btn v" id="coins"></div></header>
 <main id="app"></main>
+<div id="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const DOWNLOAD = "https://github.com/THEDESMOND36/Lucky-Game/releases/latest/download/LuckyNumberArcade.exe";
 const app = document.getElementById("app");
@@ -44,10 +65,14 @@ let timer = null, current = "menu", keys = null;
 function save() {
   try { localStorage.setItem("arcade", JSON.stringify(data)); } catch (e) {}
   document.getElementById("coins").textContent = "Coins: " + data.coins;
+  queueSync();
 }
 function win(game, reward) {
   if (!data.wins.includes(game)) data.wins.push(game);
-  data.coins += reward; save();
+  data.coins += reward; data.points += reward; save();
+  unlock("first_win");
+  if (game === "boss") unlock("boss");
+  if (data.points >= 500) unlock("star");
 }
 function spend(cost) { if (data.coins < cost) return false; data.coins -= cost; save(); return true; }
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -55,6 +80,154 @@ const $ = id => document.getElementById(id);
 const say = text => { $("msg").textContent = text; };
 const bossOpen = () => ["guess", "snake", "ttt"].every(g => data.wins.includes(g));
 const lucky = () => 3 + Math.floor(Date.now() / 864e5) * 7 % 10;
+
+// ---------- daily challenges ----------
+const REWARD = 20;
+const CHALLENGES = {
+  guess: [
+    { id: "guess6", text: "Win Sneaky Number in 6 tries or fewer", test: r => r.tries <= 6 },
+    { id: "nohint", text: "Win Sneaky Number without a hint", test: r => !r.hinted }],
+  snake: [
+    { id: "snake5", text: "Score 5 in Number Snake", test: r => r.score >= 5 },
+    { id: "snake8", text: "Score 8 in Number Snake", test: r => r.score >= 8 }],
+  ttt: [
+    { id: "ttt1", text: "Beat the computer at Tic-Tac-Toe", test: () => true },
+    { id: "ttt4", text: "Win Tic-Tac-Toe within 4 of your turns", test: r => r.moves <= 7 }],
+  memory: [
+    { id: "mem16", text: "Clear Memory Match in 16 moves or fewer", test: r => r.moves <= 16 },
+    { id: "nopeek", text: "Clear Memory Match without peeking", test: r => !r.peeked }]
+};
+// The date picks the challenges, so everyone gets the same three each day
+function todaysChallenges() {
+  const d = new Date();
+  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  const games = Object.keys(CHALLENGES);
+  games.splice(day % games.length, 1);
+  return games.map((game, i) => ({ game, ...CHALLENGES[game][Math.floor((day + i) / 2) % 2] }));
+}
+function doneToday() {
+  const today = new Date().toDateString();
+  if (!data.challenge || data.challenge.date !== today) data.challenge = { date: today, done: [] };
+  return data.challenge.done;
+}
+let toastTimer = null, messages = [];
+function notify(text) {
+  messages.push(text); $("toast").textContent = messages.join("\n");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { messages = []; $("toast").textContent = ""; }, 4500);
+}
+function report(game, result) {
+  progress(game, result);
+  const done = doneToday();
+  todaysChallenges().filter(c => c.game === game && !done.includes(c.id) && c.test(result)).forEach(c => {
+    done.push(c.id); data.coins += REWARD; data.points += REWARD; save();
+    notify(`Daily challenge complete: ${c.text}. +${REWARD} coins`);
+    if (todaysChallenges().every(x => done.includes(x.id))) unlock("daily");
+    if (data.points >= 500) unlock("star");
+  });
+}
+function dailyCard() {
+  const done = doneToday(), list = todaysChallenges();
+  const count = list.filter(c => done.includes(c.id)).length;
+  return `<div class="panel daily"><h2>Daily Challenges ${count}/3</h2>${list.map(c => done.includes(c.id)
+    ? `<div class="done"><span>&#10004;</span><span>${c.text}</span><span>Done</span></div>`
+    : `<div><span>&#9675;</span><span>${c.text}</span><span>+${REWARD}</span></div>`).join("")}
+    <small>${count === 3 ? "All done! " : ""}New challenges every day.</small></div>`;
+}
+
+// ---------- achievements ----------
+const ACHIEVEMENTS = [
+  ["first_win", "First Victory", "Win any game"],
+  ["sharp", "Sharp Shooter", "Guess the number in 3 tries"],
+  ["muncher", "Number Muncher", "Score 10 in Number Snake"],
+  ["tactician", "Tactician", "Beat the computer at Tic-Tac-Toe"],
+  ["elephant", "Great Memory", "Clear Memory Match in 12 moves"],
+  ["boss", "Boss Slayer", "Defeat the Number Boss"],
+  ["daily", "Daily Hero", "Finish all 3 daily challenges in a day"],
+  ["star", "Arcade Star", "Earn 500 arcade points"]
+];
+function unlock(id) {
+  if (data.ach.includes(id)) return;
+  data.ach.push(id); save();
+  notify("Achievement unlocked: " + ACHIEVEMENTS.find(a => a[0] === id)[1]);
+}
+// remember best results and check achievements
+function progress(game, r) {
+  const best = data.best;
+  if (game === "snake") {
+    best.snake = Math.max(best.snake || 0, r.score);
+    if (r.score >= 10) unlock("muncher");
+  }
+  if (game === "guess") {
+    best.guess = Math.min(best.guess || 999, r.tries);
+    if (r.tries <= 3) unlock("sharp");
+  }
+  if (game === "memory") {
+    best.memory = Math.min(best.memory || 999, r.moves);
+    if (r.moves <= 12) unlock("elephant");
+  }
+  if (game === "ttt") unlock("tactician");
+  save();
+}
+
+// ---------- profile and global leaderboard ----------
+const AVATARS = ["\u{1F98A}", "\u{1F43C}", "\u{1F438}", "\u{1F419}", "\u{1F981}", "\u{1F427}", "\u{1F916}", "\u{1F47E}"];
+let client = null, syncTimer = null;
+function database() {
+  const c = window.ARCADE_CONFIG;
+  if (!client && c && c.url && c.key && window.supabase) client = window.supabase.createClient(c.url, c.key);
+  return client;
+}
+async function userId(create) {
+  const db = database();
+  const { data: s } = await db.auth.getSession();
+  if (s.session) return s.session.user.id;
+  if (!create) return null;
+  const { data: made, error } = await db.auth.signInAnonymously();
+  if (error) throw error;
+  return made.user.id;
+}
+async function sync() {
+  const p = data.profile;
+  if (!p || !p.joined || !database()) return false;
+  try {
+    const id = await userId(true);
+    const { error } = await database().from("players").upsert({
+      id, name: p.name, avatar: p.avatar, points: data.points, snake_best: data.best.snake || 0,
+      guess_best: data.best.guess || null, memory_best: data.best.memory || null, achievements: data.ach.length });
+    if (error) throw error;
+    return true;
+  } catch (e) { console.warn("Leaderboard sync failed:", e.message); return false; }
+}
+function queueSync() {
+  clearTimeout(syncTimer);
+  if (data.profile && data.profile.joined) syncTimer = setTimeout(sync, 1500);
+}
+const safe = text => String(text).replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
+const BOARDS = {
+  points: ["Points", "points", false, v => v + " pts"],
+  snake: ["Snake", "snake_best", false, v => "score " + v],
+  guess: ["Guess", "guess_best", true, v => v + " tries"],
+  memory: ["Memory", "memory_best", true, v => v + " moves"]
+};
+async function loadBoard(tab) {
+  const [, column, lowFirst, format] = BOARDS[tab];
+  const box = $("list");
+  if (!database()) { box.textContent = "The global leaderboard is not connected yet."; return; }
+  box.textContent = "Loading...";
+  try {
+    if (data.profile && data.profile.joined) await sync();
+    const me = await userId(false);
+    let query = database().from("players").select("*");
+    query = lowFirst ? query.not(column, "is", null) : query.gt(column, 0);
+    const { data: rows, error } = await query.order(column, { ascending: lowFirst }).limit(20);
+    if (error) throw error;
+    if ($("list") !== box || box.dataset.tab !== tab) return;   // player moved on
+    box.innerHTML = rows.length ? rows.map((r, i) => `<div class="row ${r.id === me ? "me" : ""}">
+      <span>${i + 1}.</span><span>${AVATARS[r.avatar] || ""} ${safe(r.name)}</span><span>${format(Number(r[column]))}</span></div>`).join("")
+      : "No scores yet. Be the first!";
+  } catch (e) { box.textContent = "Could not load the leaderboard. Please try again."; console.warn(e.message); }
+}
 
 function show(name) {
   clearTimeout(timer); keys = null; current = name;
@@ -74,10 +247,74 @@ function numberForm(action) {
 const FORM = `<form id="form"><input id="n" type="number" inputmode="numeric" aria-label="Your guess"> <button class="g">Guess</button></form><p id="msg"></p>`;
 
 const screens = {
+profile() {
+  const p = data.profile;
+  let avatar = p ? p.avatar : 0;
+  panel("Your Profile", `<p>Pick a nickname. Please don't use your real name.</p>
+    <input id="name" maxlength="16" placeholder="Nickname" aria-label="Nickname" value="${p ? safe(p.name) : ""}">
+    <div class="avatars">${AVATARS.map((a, i) => `<button data-a="${i}" aria-label="Avatar ${i + 1}">${a}</button>`).join("")}</div>
+    <button class="g" id="saveProfile">Save</button><p id="msg"></p>
+    <div class="row"><span>Arcade points</span><span>${data.points}</span></div>
+    <div class="row"><span>Best Snake score</span><span>${data.best.snake || 0}</span></div>
+    <div class="row"><span>Fewest guess tries</span><span>${data.best.guess || "-"}</span></div>
+    <div class="row"><span>Fewest memory moves</span><span>${data.best.memory || "-"}</span></div>
+    <div class="row"><span>Achievements</span><span>${data.ach.length}/${ACHIEVEMENTS.length}</span></div>`);
+  const buttons = [...app.querySelectorAll("[data-a]")];
+  const mark = () => buttons.forEach((b, i) => b.classList.toggle("on", i === avatar));
+  buttons.forEach((b, i) => b.onclick = () => { avatar = i; mark(); });
+  mark();
+  $("saveProfile").onclick = () => {
+    const value = $("name").value.trim();
+    if (!/^[A-Za-z0-9 _]{3,16}$/.test(value)) return say("Use 3 to 16 letters, numbers, spaces or _");
+    data.profile = { name: value, avatar, joined: !!(data.profile && data.profile.joined) };
+    save(); say("Profile saved!");
+  };
+},
+
+board(tab = "points") {
+  const p = data.profile, joined = p && p.joined;
+  panel("Global Leaderboard", `<div class="tabs">${Object.entries(BOARDS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${v[0]}</button>`).join("")}</div>
+    <div id="list" data-tab="${tab}"></div><p id="msg"></p>
+    ${database() ? `<button class="${joined ? "p" : "g"}" id="join">${joined ? "Leave leaderboard" : "Join leaderboard"}</button>
+    <small>Joining shows your nickname, avatar and scores to everyone.</small>` : ""}`);
+  app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => screens.board(b.dataset.t));
+  if ($("join")) $("join").onclick = async () => {
+    if (!data.profile) return show("profile");
+    $("join").disabled = true;
+    try {
+      if (data.profile.joined) {
+        clearTimeout(syncTimer);
+        const id = await userId(false);
+        if (id) { const { error } = await database().from("players").delete().eq("id", id); if (error) throw error; }
+        data.profile.joined = false; save();
+      } else {
+        data.profile.joined = true;
+        if (!await sync()) { data.profile.joined = false; throw new Error("sync failed"); }
+        save();
+      }
+      if (current === "board") screens.board(tab);
+    } catch (e) {
+      if ($("join")) { $("join").disabled = false; say("That didn't work. The nickname or connection may be the problem."); }
+    }
+  };
+  loadBoard(tab);
+},
+
+awards() {
+  panel("Achievements", ACHIEVEMENTS.map(([id, title, text]) => {
+    const got = data.ach.includes(id);
+    return `<div class="row ${got ? "" : "locked"}"><span>${got ? "\u{1F3C6}" : "\u{1F512}"}</span><span>${title}<br><small style="margin:0">${text}</small></span><span>${got ? "Done" : ""}</span></div>`;
+  }).join(""));
+},
+
 menu() {
   const wins = ["guess", "snake", "ttt"].filter(g => data.wins.includes(g)).length;
   app.innerHTML = `<h1>Lucky Number<br>Arcade</h1>
     <p>Today's lucky number: <span style="color:#ffc928">${lucky()}</span><br><small>End Snake with this score for +30</small></p>
+    <div><button class="v" onclick="show('profile')">${data.profile ? AVATARS[data.profile.avatar] + " " + safe(data.profile.name) : "Create Profile"}</button>
+    <button class="y" onclick="show('board')">Leaderboard</button>
+    <button class="g" onclick="show('awards')">Achievements ${data.ach.length}/${ACHIEVEMENTS.length}</button></div>
+    ${dailyCard()}
     <button class="wide y" onclick="show('guess')">Sneaky Number</button>
     <button class="wide g" onclick="show('snake')">Number Snake</button>
     <button class="wide" onclick="show('ttt')">Vanishing Tic-Tac-Toe</button>
@@ -88,7 +325,7 @@ menu() {
 },
 
 guess() {
-  let number = rand(1, 50), tries = 0, low = 1, high = 50, done = false;
+  let number = rand(1, 50), tries = 0, low = 1, high = 50, done = false, hinted = false;
   panel("Sneaky Number", `<p>Guess 1 to 50. After every 3 wrong guesses the number moves!</p>${FORM}
     <p id="range"></p><button class="y" id="hint">Hint (10 coins)</button><button onclick="show('guess')">New Game</button>`);
   const range = () => { $("range").textContent = `Range: ${low} to ${high} | Tries: ${tries}`; };
@@ -98,7 +335,7 @@ guess() {
     tries++;
     if (n === number) {
       done = true; const reward = Math.max(5, 30 - 3 * tries);
-      win("guess", reward); say(`Correct! +${reward} coins`);
+      win("guess", reward); say(`Correct! +${reward} coins`); report("guess", { tries, hinted });
     } else {
       let text = n < number ? "Too low!" : "Too high!";
       if (n < number) low = Math.max(low, n + 1); else high = Math.min(high, n - 1);
@@ -116,6 +353,7 @@ guess() {
     if (done || high - low <= 4) return say("No hint needed right now.");
     if (!spend(10)) return say("Not enough coins.");
     const q = Math.floor((high - low) / 4);
+    hinted = true;
     low = Math.max(low, number - q); high = Math.min(high, number + q);
     say("The range just got smaller."); range();
   };
@@ -166,6 +404,7 @@ snake() {
         if (eating) {
           score++; target++; data.coins += 2; save();
           if (score === 5) win("snake", 10);
+          report("snake", { score });
         } else { data.coins = Math.max(0, data.coins - 3); save(); }
         fill();
       }
@@ -184,7 +423,7 @@ snake() {
 
 ttt() {
   const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-  let moves = { X: [], O: [] }, turn = "X", over = false;
+  let moves = { X: [], O: [] }, turn = "X", over = false, played = 0;
   panel("Vanishing Tic-Tac-Toe", `<p>Only 3 marks each. The faded one vanishes next.</p><p id="msg">Your turn (X)</p>
     <div class="grid" style="grid-template-columns:repeat(3,1fr);max-width:300px">${"<button></button>".repeat(9)}</div><button onclick="show('ttt')">New Round</button>`);
   const cells = [...app.querySelectorAll(".grid button")];
@@ -199,10 +438,10 @@ ttt() {
     });
   }
   function play(i) {
-    moves[turn] = place(turn, i);
+    moves[turn] = place(turn, i); played++;
     if (wins(moves[turn])) {
       over = true;
-      if (turn === "X") { win("ttt", 20); say("You win! +20 coins"); } else say("The computer wins!");
+      if (turn === "X") { win("ttt", 20); say("You win! +20 coins"); report("ttt", { moves: played }); } else say("The computer wins!");
     } else { turn = turn === "X" ? "O" : "X"; say(turn === "X" ? "Your turn (X)" : "Computer thinking..."); }
     draw();
   }
@@ -237,7 +476,7 @@ memory() {
       say("Moves: " + ++count);
       if (values[open[0]] === values[open[1]]) {
         open.forEach(x => done.add(x)); open = [];
-        if (done.size === 16) { const r = Math.max(10, 40 - count); win("memory", r); say(`Cleared in ${count} moves! +${r} coins`); }
+        if (done.size === 16) { const r = Math.max(10, 40 - count); win("memory", r); say(`Cleared in ${count} moves! +${r} coins`); report("memory", { moves: count, peeked }); }
       } else { busy = true; timer = setTimeout(hide, 800); }
     }
     draw();
@@ -276,6 +515,11 @@ document.addEventListener("keydown", e => {
   s.style.animationDuration = (12 + i % 5 * 3) + "s"; s.style.animationDelay = -i * 2.3 + "s";
   $("sky").appendChild(s);
 });
+data.points = data.points || 0; data.best = data.best || {}; data.ach = data.ach || [];
+// credit wins earned before achievements existed
+if (data.wins.length) unlock("first_win");
+if (data.wins.includes("ttt")) unlock("tactician");
+if (data.wins.includes("boss")) unlock("boss");
 save(); show("menu");
 </script>
 </body>
