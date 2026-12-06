@@ -346,6 +346,9 @@ menu() {
     <button class="wide g" onclick="show('snake')">Number Snake</button>
     <button class="wide" onclick="show('ttt')">Vanishing Tic-Tac-Toe</button>
     <button class="wide p" onclick="show('memory')">Memory Match</button>
+    <button class="wide o" onclick="show('breaker')">Brick Breaker</button>
+    <button class="wide g" onclick="show('whack')">Whack-a-Mole</button>
+    <button class="wide v" onclick="show('reaction')">Reaction Rush</button>
     <button class="wide v" onclick="show('boss')" ${bossOpen() ? "" : "disabled"}>${bossOpen() ? "Fight the Boss!" : `Boss locked (${wins}/3 wins)`}</button>
     <a class="btn wide o" href="${DOWNLOAD}">Download for Windows</a>
     <small>The Windows app is unsigned, so Windows may show a warning. Web and app progress are saved separately.</small>`;
@@ -517,6 +520,43 @@ memory() {
     timer = setTimeout(() => { busy = false; draw(); }, 1500);
   };
   draw();
+},
+
+breaker() {
+  panel("Brick Breaker", `<p id="msg">Break every brick! Use the arrows or move your mouse.</p><canvas id="c" width="400" height="300"></canvas><div class="pad"><button data-move="-1">◀</button><button data-move="1">▶</button></div><button class="g" onclick="show('breaker')">Restart</button>`);
+  const canvas = $("c"), g = canvas.getContext("2d");
+  let paddle = 160, ball = {x:200,y:245,dx:3,dy:-3}, score = 0, over = false, move = 0;
+  const bricks=[];
+  for(let r=0;r<4;r++)for(let c=0;c<8;c++)bricks.push({x:8+c*49,y:25+r*22,w:43,h:15,on:true});
+  function draw(){g.clearRect(0,0,400,300);bricks.forEach((b,i)=>{if(b.on){g.fillStyle=["#ffc928","#ff5ca8","#42e66c","#4db4ff"][Math.floor(i/8)];g.fillRect(b.x,b.y,b.w,b.h);}});g.fillStyle="#fff";g.beginPath();g.arc(ball.x,ball.y,7,0,Math.PI*2);g.fill();g.fillStyle="#42e66c";g.fillRect(paddle,280,80,10);say(`Score: ${score} | Bricks left: ${bricks.filter(b=>b.on).length}`);}
+  function end(won){over=true;if(won){win("breaker",50);say("YOU CLEARED THE ARCADE! +50 coins");offerShare(`I cleared Brick Breaker on Lucky Number Arcade with ${score} points!`);}else say(`Game over! Final score: ${score}. Try again!`);}
+  function step(){if(over)return;paddle=Math.max(0,Math.min(320,paddle+move*6));ball.x+=ball.dx;ball.y+=ball.dy;if(ball.x<7||ball.x>393)ball.dx*=-1;if(ball.y<7)ball.dy=Math.abs(ball.dy);if(ball.y+7>=280&&ball.x>=paddle&&ball.x<=paddle+80&&ball.dy>0){ball.dy=-Math.abs(ball.dy);ball.dx+=(ball.x-(paddle+40))/18;}for(const b of bricks){if(b.on&&ball.x+7>b.x&&ball.x-7<b.x+b.w&&ball.y+7>b.y&&ball.y-7<b.y+b.h){b.on=false;ball.dy*=-1;score+=10;break;}}if(ball.y>307)return end(false);if(bricks.every(b=>!b.on))return end(true);draw();timer=setTimeout(step,16);}
+  keys=k=>{if(["arrowleft","a"].includes(k.toLowerCase()))move=-1;if(["arrowright","d"].includes(k.toLowerCase()))move=1;};
+  document.onkeyup=e=>{if(["ArrowLeft","ArrowRight","a","d","A","D"].includes(e.key))move=0;};
+  canvas.onmousemove=e=>{const r=canvas.getBoundingClientRect();paddle=Math.max(0,Math.min(320,(e.clientX-r.left)*400/r.width-40));};
+  app.querySelectorAll("[data-move]").forEach(b=>{b.onpointerdown=()=>move=Number(b.dataset.move);b.onpointerup=b.onpointerleave=()=>move=0;});
+  draw();timer=setTimeout(step,500);
+},
+
+whack() {
+  let score=0,seconds=20,active=rand(0,8),over=false;
+  panel("Whack-a-Mole", `<p id="msg">Tap the mole! You have 20 seconds.</p><h2 id="clock">20</h2><div class="grid" style="grid-template-columns:repeat(3,1fr);max-width:330px">${"<button data-hole></button>".repeat(9)}</div><button class="g" onclick="show('whack')">Restart</button>`);
+  const holes=[...app.querySelectorAll("[data-hole]")];
+  function draw(){holes.forEach((b,i)=>{b.textContent=i===active?"🐹":"·";b.style.fontSize="38px";b.style.background=i===active?"#ffc928":"#2c2466";});say(`Score: ${score} | Hit the mole!`);$("clock").textContent=seconds;}
+  holes.forEach((b,i)=>b.onclick=()=>{if(over)return;if(i===active){score++;active=rand(0,8);draw();}else say("Miss! Keep watching.");});
+  function tick(){if(over)return;if(seconds<=0){over=true;holes.forEach(b=>b.disabled=true);if(score>=10){win("whack",35);say(`Time! You scored ${score}. +35 coins`);offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`);}else say(`Time's up! You scored ${score}. Try for 10 to earn coins.`);return;}seconds--;draw();timer=setTimeout(tick,1000);}
+  draw();timer=setTimeout(tick,1000);
+},
+
+reaction() {
+  let state="waiting",started=0;
+  panel("Reaction Rush", `<p id="msg">Press START, wait for green, then tap as fast as you can.</p><button class="wide g" id="react">START</button><p id="result"></p><button onclick="show('reaction')">Try Again</button>`);
+  const b=$("react");
+  b.onclick=()=>{
+    if(state==="waiting"){state="ready";b.disabled=true;b.textContent="WAIT FOR GREEN...";b.style.background="#ff5ca8";timer=setTimeout(()=>{if(state!=="ready")return;state="go";started=performance.now();b.disabled=false;b.textContent="TAP NOW!";b.style.background="#42e66c";say("GO GO GO!");},rand(1500,4000));}
+    else if(state==="ready"){clearTimeout(timer);state="false";b.disabled=true;b.textContent="TOO SOON!";say("Too soon! Restart and wait for green.");}
+    else if(state==="go"){const ms=Math.round(performance.now()-started);state="done";b.disabled=true;b.textContent="DONE";$("result").textContent=`Your reaction time: ${ms} ms`;if(ms<350){win("reaction",25);say("Lightning reflexes! +25 coins");offerShare(`My Reaction Rush time was ${ms} ms on Lucky Number Arcade!`);}else say("Nice try! Get under 350 ms to earn coins.");}
+  };
 },
 
 boss() {
