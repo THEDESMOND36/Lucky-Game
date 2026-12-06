@@ -193,6 +193,9 @@ function progress(game, r) {
     best.memory = Math.min(best.memory || 999, r.moves);
     if (r.moves <= 12) unlock("elephant");
   }
+  if (game === "reaction") best.reaction = Math.min(best.reaction || 99999, r.ms);
+  if (game === "breaker") best.brick = Math.max(best.brick || 0, r.score || 0);
+  if (game === "whack") best.mole = Math.max(best.mole || 0, r.score || 0);
   if (game === "ttt") unlock("tactician");
   save();
 }
@@ -221,7 +224,10 @@ async function sync() {
     const id = await userId(true);
     const { error } = await database().from("players").upsert({
       id, name: p.name, avatar: p.avatar, points: data.points, snake_best: data.best.snake || 0,
-      guess_best: data.best.guess || null, memory_best: data.best.memory || null, achievements: data.ach.length });
+      guess_best: data.best.guess || null, memory_best: data.best.memory || null,
+      brick_best: data.best.brick || 0, mole_best: data.best.mole || 0,
+      reaction_best: data.best.reaction || null,
+      achievements: data.ach.length });
     if (error) throw error;
     return true;
   } catch (e) { console.warn("Leaderboard sync failed:", e.message); return false; }
@@ -235,7 +241,10 @@ const BOARDS = {
   points: ["Points", "points", false, v => v + " pts"],
   snake: ["Snake", "snake_best", false, v => "score " + v],
   guess: ["Guess", "guess_best", true, v => v + " tries"],
-  memory: ["Memory", "memory_best", true, v => v + " moves"]
+  memory: ["Memory", "memory_best", true, v => v + " moves"],
+  brick: ["Brick", "brick_best", false, v => v + " pts"],
+  mole: ["Mole", "mole_best", false, v => v + " hits"],
+  reaction: ["Reaction", "reaction_best", true, v => v + " ms"]
 };
 async function loadBoard(tab) {
   const [, column, lowFirst, format] = BOARDS[tab];
@@ -285,6 +294,9 @@ profile() {
     <div class="row"><span>Best Snake score</span><span>${data.best.snake || 0}</span></div>
     <div class="row"><span>Fewest guess tries</span><span>${data.best.guess || "-"}</span></div>
     <div class="row"><span>Fewest memory moves</span><span>${data.best.memory || "-"}</span></div>
+    <div class="row"><span>Best Brick Breaker score</span><span>${data.best.brick || 0}</span></div>
+    <div class="row"><span>Best Whack-a-Mole score</span><span>${data.best.mole || 0}</span></div>
+    <div class="row"><span>Best Reaction Rush time</span><span>${data.best.reaction || "-"} ms</span></div>
     <div class="row"><span>Achievements</span><span>${data.ach.length}/${ACHIEVEMENTS.length}</span></div>`);
   const buttons = [...app.querySelectorAll("[data-a]")];
   const mark = () => buttons.forEach((b, i) => b.classList.toggle("on", i === avatar));
@@ -529,7 +541,18 @@ breaker() {
   const bricks=[];
   for(let r=0;r<4;r++)for(let c=0;c<8;c++)bricks.push({x:8+c*49,y:25+r*22,w:43,h:15,on:true});
   function draw(){g.clearRect(0,0,400,300);bricks.forEach((b,i)=>{if(b.on){g.fillStyle=["#ffc928","#ff5ca8","#42e66c","#4db4ff"][Math.floor(i/8)];g.fillRect(b.x,b.y,b.w,b.h);}});g.fillStyle="#fff";g.beginPath();g.arc(ball.x,ball.y,7,0,Math.PI*2);g.fill();g.fillStyle="#42e66c";g.fillRect(paddle,280,80,10);say(`Score: ${score} | Bricks left: ${bricks.filter(b=>b.on).length}`);}
-  function end(won){over=true;if(won){win("breaker",50);say("YOU CLEARED THE ARCADE! +50 coins");offerShare(`I cleared Brick Breaker on Lucky Number Arcade with ${score} points!`);}else say(`Game over! Final score: ${score}. Try again!`);}
+  function end(won){
+    over = true;
+    report("breaker", { score });
+    if (won) {
+      win("breaker", 50);
+      say("YOU CLEARED THE ARCADE! +50 coins");
+      offerShare(`I cleared Brick Breaker on Lucky Number Arcade with ${score} points!`);
+    } else {
+      say(`Game over! Final score: ${score}. Try again!`);
+      if (score > 0) offerShare(`I scored ${score} in Brick Breaker on Lucky Number Arcade!`);
+    }
+  }
   function step(){if(over)return;paddle=Math.max(0,Math.min(320,paddle+move*6));ball.x+=ball.dx;ball.y+=ball.dy;if(ball.x<7||ball.x>393)ball.dx*=-1;if(ball.y<7)ball.dy=Math.abs(ball.dy);if(ball.y+7>=280&&ball.x>=paddle&&ball.x<=paddle+80&&ball.dy>0){ball.dy=-Math.abs(ball.dy);ball.dx+=(ball.x-(paddle+40))/18;}for(const b of bricks){if(b.on&&ball.x+7>b.x&&ball.x-7<b.x+b.w&&ball.y+7>b.y&&ball.y-7<b.y+b.h){b.on=false;ball.dy*=-1;score+=10;break;}}if(ball.y>307)return end(false);if(bricks.every(b=>!b.on))return end(true);draw();timer=setTimeout(step,16);}
   keys=k=>{if(["arrowleft","a"].includes(k.toLowerCase()))move=-1;if(["arrowright","d"].includes(k.toLowerCase()))move=1;};
   document.onkeyup=e=>{if(["ArrowLeft","ArrowRight","a","d","A","D"].includes(e.key))move=0;};
@@ -544,7 +567,10 @@ whack() {
   const holes=[...app.querySelectorAll("[data-hole]")];
   function draw(){holes.forEach((b,i)=>{b.textContent=i===active?"🐹":"·";b.style.fontSize="38px";b.style.background=i===active?"#ffc928":"#2c2466";});say(`Score: ${score} | Hit the mole!`);$("clock").textContent=seconds;}
   holes.forEach((b,i)=>b.onclick=()=>{if(over)return;if(i===active){score++;active=rand(0,8);draw();}else say("Miss! Keep watching.");});
-  function tick(){if(over)return;if(seconds<=0){over=true;holes.forEach(b=>b.disabled=true);if(score>=10){win("whack",35);say(`Time! You scored ${score}. +35 coins`);offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`);}else say(`Time's up! You scored ${score}. Try for 10 to earn coins.`);return;}seconds--;draw();timer=setTimeout(tick,1000);}
+  function tick(){if(over)return;if(seconds<=0){over=true;holes.forEach(b=>b.disabled=true);report("whack", { score });
+    if(score>=10){win("whack",35);say(`Time! You scored ${score}. +35 coins`);offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`);}
+    else { say(`Time's up! You scored ${score}. Try for 10 to earn coins.`); if(score > 0) offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`); }
+    return;}seconds--;draw();timer=setTimeout(tick,1000);}
   draw();timer=setTimeout(tick,1000);
 },
 
@@ -555,7 +581,7 @@ reaction() {
   b.onclick=()=>{
     if(state==="waiting"){state="ready";b.disabled=true;b.textContent="WAIT FOR GREEN...";b.style.background="#ff5ca8";timer=setTimeout(()=>{if(state!=="ready")return;state="go";started=performance.now();b.disabled=false;b.textContent="TAP NOW!";b.style.background="#42e66c";say("GO GO GO!");},rand(1500,4000));}
     else if(state==="ready"){clearTimeout(timer);state="false";b.disabled=true;b.textContent="TOO SOON!";say("Too soon! Restart and wait for green.");}
-    else if(state==="go"){const ms=Math.round(performance.now()-started);state="done";b.disabled=true;b.textContent="DONE";$("result").textContent=`Your reaction time: ${ms} ms`;if(ms<350){win("reaction",25);say("Lightning reflexes! +25 coins");offerShare(`My Reaction Rush time was ${ms} ms on Lucky Number Arcade!`);}else say("Nice try! Get under 350 ms to earn coins.");}
+    else if(state==="go"){const ms=Math.round(performance.now()-started);state="done";b.disabled=true;b.textContent="DONE";$("result").textContent=`Your reaction time: ${ms} ms`;report("reaction", { ms });if(ms<350){win("reaction",25);say("Lightning reflexes! +25 coins");offerShare(`My Reaction Rush time was ${ms} ms on Lucky Number Arcade!`);}else say("Nice try! Get under 350 ms to earn coins.");}
   };
 },
 
@@ -585,7 +611,10 @@ document.addEventListener("keydown", e => {
   s.style.animationDuration = (12 + i % 5 * 3) + "s"; s.style.animationDelay = -i * 2.3 + "s";
   $("sky").appendChild(s);
 });
-data.points = data.points || 0; data.best = data.best || {}; data.ach = data.ach || [];
+data.points = data.points || 0; data.best = data.best || {};
+data.best.brick = data.best.brick || 0; data.best.mole = data.best.mole || 0;
+data.best.reaction = data.best.reaction || 0;
+data.ach = data.ach || [];
 // credit wins earned before achievements existed
 if (data.wins.length) unlock("first_win");
 if (data.wins.includes("ttt")) unlock("tactician");
