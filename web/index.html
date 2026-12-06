@@ -6,15 +6,16 @@
 <title>Lucky Number Arcade</title>
 <style>
 * { box-sizing: border-box; }
+:root { --bg1: #060624; --bg2: #35148c; --panel: #140f38; --accent: #ffc928; --shadow: #7a2fd0; }
 body { margin: 0; min-height: 100vh; font-family: "Courier New", monospace; font-weight: bold;
-  color: #fff; text-align: center; background: linear-gradient(#060624, #35148c); background-attachment: fixed; overflow-x: hidden; }
+  color: #fff; text-align: center; background: linear-gradient(var(--bg1), var(--bg2)); background-attachment: fixed; overflow-x: hidden; }
 #sky span { position: fixed; bottom: -60px; z-index: -1; font-size: 40px; opacity: .45; animation: rise linear infinite; }
 @keyframes rise { to { transform: translateY(-115vh) rotate(360deg); } }
 header { display: flex; justify-content: space-between; padding: 12px 16px; }
-h1 { color: #ffc928; text-shadow: 4px 4px #7a2fd0; font-size: clamp(30px, 7vw, 52px); margin: 8px 0; }
-h2 { color: #ffc928; margin: 4px 0 8px; }
+h1 { color: var(--accent); text-shadow: 4px 4px var(--shadow); font-size: clamp(30px, 7vw, 52px); margin: 8px 0; }
+h2 { color: var(--accent); margin: 4px 0 8px; }
 main { max-width: 520px; margin: 0 auto; padding: 0 16px 40px; }
-.panel { background: #140f38; border: 4px solid #ffc928; border-radius: 10px; padding: 16px; }
+.panel { background: var(--panel); border: 4px solid var(--accent); border-radius: 10px; padding: 16px; }
 button, .btn, input { font: inherit; font-size: 18px; border-radius: 8px; }
 button, .btn { display: inline-block; border: 0; border-bottom: 5px solid rgba(0,0,0,.35); padding: 11px 18px;
   margin: 5px; cursor: pointer; background: #4db4ff; color: #0b0826; font-weight: bold; text-decoration: none; }
@@ -31,14 +32,14 @@ small { display: block; opacity: .8; margin-top: 10px; }
 .daily { margin: 12px 0; padding: 12px; text-align: left; }
 .daily h2 { text-align: center; font-size: 20px; }
 .daily div { display: flex; gap: 10px; padding: 7px 0; font-size: 15px; }
-.daily span:last-child { margin-left: auto; color: #ffc928; white-space: nowrap; }
+.daily span:last-child { margin-left: auto; color: var(--accent); white-space: nowrap; }
 .daily .done { color: #42e66c; }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(92%, 420px);
   background: #42e66c; color: #0b0826; padding: 14px; border-radius: 10px; z-index: 5; }
 #toast:empty { display: none; }
 #toast { white-space: pre-line; }
 .row { display: flex; gap: 10px; align-items: center; text-align: left; padding: 8px; margin: 6px 0; background: #2c2466; border-radius: 8px; font-size: 15px; }
-.row span:last-child { margin-left: auto; color: #ffc928; white-space: nowrap; }
+.row span:last-child { margin-left: auto; color: var(--accent); white-space: nowrap; }
 .row.me { outline: 3px solid #42e66c; }
 .row.locked { opacity: .55; }
 .avatars button { font-size: 26px; padding: 6px 10px; background: #2c2466; }
@@ -47,6 +48,9 @@ small { display: block; opacity: .8; margin-top: 10px; }
 .tabs button.on { background: #ffc928; color: #0b0826; }
 #name { width: 100%; max-width: 280px; }
 #shareBox { margin-top: 10px; }
+.fx { position: fixed; top: -40px; z-index: 9; pointer-events: none; animation: fall 2.6s ease-in forwards; }
+@keyframes fall { to { transform: translateY(115vh) rotate(300deg); } }
+@media (prefers-reduced-motion: reduce) { .fx { display: none; } }
 
 /* ---------- animated game cards ---------- */
 .games { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
@@ -159,7 +163,7 @@ function save() {
 }
 function win(game, reward) {
   if (!data.wins.includes(game)) data.wins.push(game);
-  data.coins += reward; data.points += reward; save();
+  data.coins += reward; data.points += reward; save(); celebrate();
   unlock("first_win");
   if (game === "boss") unlock("boss");
   if (data.points >= 500) unlock("star");
@@ -210,7 +214,7 @@ function report(game, result) {
   progress(game, result);
   const done = doneToday();
   todaysChallenges().filter(c => c.game === game && !done.includes(c.id) && c.test(result)).forEach(c => {
-    done.push(c.id); data.coins += REWARD; data.points += REWARD; save();
+    done.push(c.id); data.coins += REWARD; data.points += REWARD; save(); bumpStreak();
     notify(`Daily challenge complete: ${c.text}. +${REWARD} coins`);
     if (todaysChallenges().every(x => done.includes(x.id))) unlock("daily");
     if (data.points >= 500) unlock("star");
@@ -222,7 +226,7 @@ function dailyCard() {
   return `<div class="panel daily"><h2>Daily Challenges ${count}/3</h2>${list.map(c => done.includes(c.id)
     ? `<div class="done"><span>&#10004;</span><span>${c.text}</span><span>Done</span></div>`
     : `<div><span>&#9675;</span><span>${c.text}</span><span>+${REWARD}</span></div>`).join("")}
-    <small>${count === 3 ? "All done! " : ""}New challenges every day.</small></div>`;
+    <small>${count === 3 ? "All done! " : ""}New challenges every day.<br>Streak: ${streakNow()} day${streakNow() === 1 ? "" : "s"} &#128293;${data.freezes ? ` &middot; &#10052; freeze x${data.freezes}` : ""}</small></div>`;
 }
 
 // ---------- score sharing ----------
@@ -289,7 +293,8 @@ function progress(game, r) {
 }
 
 // ---------- profile and global leaderboard ----------
-const AVATARS = ["\u{1F98A}", "\u{1F43C}", "\u{1F438}", "\u{1F419}", "\u{1F981}", "\u{1F427}", "\u{1F916}", "\u{1F47E}"];
+const AVATARS = ["\u{1F98A}", "\u{1F43C}", "\u{1F438}", "\u{1F419}", "\u{1F981}", "\u{1F427}", "\u{1F916}", "\u{1F47E}", "\u{1F42F}", "\u{1F984}", "\u{1F409}", "\u{1F47D}", "\u{1F996}", "\u{1F451}", "\u{1F9D9}", "\u{1F977}"];
+const BASE_AVATARS = 8;   // the first 8 are free; the rest are sold in the shop
 let client = null, syncTimer = null;
 function database() {
   const c = window.ARCADE_CONFIG;
@@ -398,6 +403,116 @@ function gameGrid(wins) {
   const boss = bossOpen() ? card("boss")
     : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage"><div class="logo">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
   return `<div class="games">${["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction"].map(id => card(id)).join("")}${boss}</div>`;
+}
+
+// ---------- shop and cosmetics (nothing here can change a score) ----------
+const BOX_PRICE = 120;
+const THEMES = {
+  default: { bg1: "#060624", bg2: "#35148c", panel: "#140f38", accent: "#ffc928", shadow: "#7a2fd0" },
+  sunset:  { bg1: "#1f0a2e", bg2: "#d9480f", panel: "#2b0f26", accent: "#ffb347", shadow: "#b3224a" },
+  forest:  { bg1: "#04170d", bg2: "#1f6b3a", panel: "#0b2415", accent: "#9be564", shadow: "#14532d" },
+  ocean:   { bg1: "#021526", bg2: "#0b6fa4", panel: "#08213a", accent: "#5eead4", shadow: "#0e7490" },
+  neon:    { bg1: "#0a0014", bg2: "#3a0066", panel: "#11001f", accent: "#00fff0", shadow: "#ff00aa" },
+  candy:   { bg1: "#3b0a45", bg2: "#e0529c", panel: "#4a1157", accent: "#ffe66d", shadow: "#ff6fb5" }
+};
+const SNAKES = {
+  classic: { head: "#ffc928", body: "#42e66c" }, neon: { head: "#00fff0", body: "#ff00aa" },
+  fire: { head: "#fff3b0", body: "#ff5c2e" }, ice: { head: "#ffffff", body: "#4db4ff" },
+  gold: { head: "#ffffff", body: "#ffc928" }, rainbow: { head: "#ffffff", rainbow: true }
+};
+const MARKS = {
+  classic: ["X", "O"], stars: ["\u2B50", "\u{1F319}"], fruit: ["\u{1F34E}", "\u{1F34C}"],
+  pets: ["\u{1F431}", "\u{1F436}"], space: ["\u{1F680}", "\u{1F47D}"]
+};
+const FX_SETS = {
+  none: null, confetti: ["\u{1F389}", "\u{1F38A}"], stars: ["\u2B50", "\u2728"], hearts: ["\u{1F496}", "\u{1F497}"],
+  money: ["\u{1F4B0}", "\u{1FA99}"], fireworks: ["\u{1F386}", "\u{1F387}"]
+};
+const make = (type, key, name, price, extra = {}) => ({ type, key, id: type + "_" + key, name, price, ...extra });
+const ITEMS = [
+  ...[["tiger", "Tiger", 100], ["unicorn", "Unicorn", 150], ["dragon", "Dragon", 200], ["alien", "Alien", 120],
+      ["trex", "T-Rex", 150], ["crown", "Crown", 300], ["wizard", "Wizard", 200], ["ninja", "Ninja", 250]]
+    .map(([k, n, p], i) => make("avatar", k, n, p, { v: BASE_AVATARS + i })),
+  make("theme", "default", "Classic", 0, { free: true }), make("theme", "sunset", "Sunset", 150), make("theme", "forest", "Forest", 150),
+  make("theme", "ocean", "Ocean", 200), make("theme", "neon", "Neon", 250), make("theme", "candy", "Candy", 250),
+  make("title", "none", "No title", 0, { free: true, text: "" }),
+  make("title", "lucky", "Lucky Charm", 80, { text: "Lucky Charm" }), make("title", "wizard", "Number Wizard", 120, { text: "Number Wizard" }),
+  make("title", "speed", "Speed Demon", 150, { text: "Speed Demon" }), make("title", "roller", "High Roller", 250, { text: "High Roller" }),
+  make("title", "brick", "Brick Smasher", 100, { text: "Brick Smasher" }),
+  make("title", "boss", "Boss Slayer", 0, { text: "Boss Slayer", req: "boss" }), make("title", "daily", "Daily Hero", 0, { text: "Daily Hero", req: "daily" }),
+  make("title", "star", "Arcade Star", 0, { text: "Arcade Star", req: "star" }), make("title", "memory", "Great Memory", 0, { text: "Great Memory", req: "elephant" }),
+  make("title", "sharp", "Sharp Shooter", 0, { text: "Sharp Shooter", req: "sharp" }), make("title", "muncher", "Number Muncher", 0, { text: "Number Muncher", req: "muncher" }),
+  make("title", "tactician", "Tactician", 0, { text: "Tactician", req: "tactician" }),
+  make("snake", "classic", "Classic", 0, { free: true }), make("snake", "neon", "Neon", 80), make("snake", "fire", "Fire", 100),
+  make("snake", "ice", "Ice", 100), make("snake", "gold", "Gold", 150), make("snake", "rainbow", "Rainbow", 200),
+  make("marks", "classic", "X and O", 0, { free: true }), make("marks", "stars", "Star and Moon", 80), make("marks", "fruit", "Apple and Banana", 80),
+  make("marks", "pets", "Cat and Dog", 100), make("marks", "space", "Rocket and Alien", 120),
+  make("fx", "none", "No effect", 0, { free: true }), make("fx", "confetti", "Confetti", 100), make("fx", "stars", "Stars", 100),
+  make("fx", "hearts", "Hearts", 100), make("fx", "money", "Money rain", 150), make("fx", "fireworks", "Fireworks", 150),
+  make("extra", "hints", "Hint pack (5)", 35, { desc: "Free hints for Sneaky Number.", max: 20, count: () => data.hints, give: () => { data.hints += 5; } }),
+  make("extra", "freeze", "Streak freeze", 60, { desc: "Saves your daily streak if you miss one day.", max: 3, count: () => data.freezes, give: () => { data.freezes += 1; } })
+];
+const owned = it => !!(it.free || data.owned.includes(it.id) || (it.req && data.ach.includes(it.req)));
+const equippedItem = type => ITEMS.find(x => x.type === type && x.key === data.equip[type] && owned(x)) || ITEMS.find(x => x.type === type && x.free);
+const isEquipped = it => it.type === "avatar" ? !!data.profile && data.profile.avatar === it.v : equippedItem(it.type) === it;
+const avatarOwned = i => i < BASE_AVATARS || ITEMS.some(it => it.type === "avatar" && it.v === i && owned(it));
+const mk = s => MARKS[equippedItem("marks").key][s === "X" ? 0 : 1];
+const skinColor = i => { const s = SNAKES[equippedItem("snake").key]; return i ? (s.rainbow ? `hsl(${i * 40 % 360}, 90%, 60%)` : s.body) : s.head; };
+const titleLine = () => { const t = equippedItem("title").text; return t ? `<p style="margin:6px 0"><small style="margin:0;color:var(--accent)">&#127991; ${safe(t)}</small></p>` : ""; };
+function applyTheme() {
+  const t = THEMES[equippedItem("theme").key], st = document.documentElement.style;
+  st.setProperty("--bg1", t.bg1); st.setProperty("--bg2", t.bg2); st.setProperty("--panel", t.panel);
+  st.setProperty("--accent", t.accent); st.setProperty("--shadow", t.shadow);
+}
+let lastFx = 0;
+function celebrate() {
+  const set = FX_SETS[equippedItem("fx").key];
+  if (!set || Date.now() - lastFx < 1500) return;
+  lastFx = Date.now();
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (let i = 0; i < 26; i++) {
+    const s = document.createElement("span");
+    s.className = "fx"; s.textContent = set[i % set.length];
+    s.style.left = rand(0, 95) + "%"; s.style.fontSize = rand(20, 34) + "px"; s.style.animationDelay = rand(0, 60) / 100 + "s";
+    document.body.appendChild(s); setTimeout(() => s.remove(), 3500);
+  }
+}
+const hintLabel = () => data.hints > 0 ? `Hint (free: ${data.hints})` : "Hint (10 coins)";
+
+// daily streak: finish at least one daily challenge per day (a freeze covers one missed day)
+function dayStr(back = 0) { const d = new Date(); d.setDate(d.getDate() - back); return d.toDateString(); }
+function streakNow() {
+  const s = data.streak;
+  return s.last === dayStr(0) || s.last === dayStr(1) || (s.last === dayStr(2) && data.freezes > 0) ? s.count : 0;
+}
+function bumpStreak() {
+  const s = data.streak;
+  if (s.last === dayStr(0)) return;
+  if (s.last === dayStr(1)) s.count++;
+  else if (s.last === dayStr(2) && data.freezes > 0) { data.freezes--; s.count++; notify("Streak freeze used. Your streak is safe!"); }
+  else s.count = 1;
+  s.last = dayStr(0);
+  const bonus = Math.min(s.count, 10) * 2;
+  data.coins += bonus; save();
+  notify(`${s.count}-day streak! +${bonus} coins`);
+}
+
+function equipItem(it) {
+  if (it.type === "avatar") {
+    if (!data.profile) return "Create a profile first (Menu > Create Profile), then equip it.";
+    data.profile.avatar = it.v;
+  } else data.equip[it.type] = it.key;
+  save(); if (it.type === "theme") applyTheme();
+  return `${it.name} equipped.`;
+}
+function preview(it) {
+  if (it.type === "avatar") return AVATARS[it.v];
+  if (it.type === "theme") { const t = THEMES[it.key]; return `<span style="display:inline-block;width:30px;height:30px;border-radius:6px;border:3px solid ${t.accent};background:linear-gradient(${t.bg1},${t.bg2})"></span>`; }
+  if (it.type === "snake") { const s = SNAKES[it.key]; return `<span style="display:inline-block;width:30px;height:14px;border-radius:5px;border-left:10px solid ${s.head};background:${s.rainbow ? "linear-gradient(90deg,#ff5ca8,#ffc928,#42e66c,#4db4ff)" : s.body}"></span>`; }
+  if (it.type === "marks") return MARKS[it.key].join("");
+  if (it.type === "fx") return FX_SETS[it.key] ? FX_SETS[it.key][0] : "\u{1F6AB}";
+  if (it.type === "title") return "\u{1F3F7}";
+  return it.key === "hints" ? "\u{1F4A1}" : "\u2744";
 }
 
 // ---------- Vanishing Tic-Tac-Toe: game modes and online play ----------
@@ -529,15 +644,15 @@ function tttGame(cfg) {
   function showWho() {
     const room = cfg.mode === "room" ? `Room <span style="color:#ffc928;font-size:26px">${cfg.code}</span><br>` : "";
     const note = cfg.note ? `${safe(cfg.note)}<br>` : "";
-    const line = local ? "Player 1 (X) vs Player 2 (O)"
-      : solo ? "You (X) vs Computer (O)"
-      : oppInfo ? `You (${me}) vs ${AVATARS[oppInfo.avatar] || ""} ${safe(oppInfo.name)} (${other(me)})` : "";
+    const line = local ? `Player 1 (${mk("X")}) vs Player 2 (${mk("O")})`
+      : solo ? `You (${mk("X")}) vs Computer (${mk("O")})`
+      : oppInfo ? `You (${mk(me)}) vs ${AVATARS[oppInfo.avatar] || ""} ${safe(oppInfo.name)} (${mk(other(me))})` : "";
     $("who").innerHTML = room + note + line;
   }
   function draw() {
     cells.forEach((c, i) => {
       const m = moves.X.includes(i) ? "X" : moves.O.includes(i) ? "O" : "";
-      c.textContent = m;
+      c.textContent = m ? mk(m) : "";
       c.style.color = m === "X" ? "#ff5ca8" : "#4db4ff";
       c.style.opacity = !over && m === turn && moves[m].length === 3 && moves[m][0] === i ? .4 : 1;
     });
@@ -545,16 +660,17 @@ function tttGame(cfg) {
   function status() {
     if (over || !started) return;
     const secs = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-    if (local) say(`Player ${turn === "X" ? 1 : 2}'s turn (${turn})`);
-    else if (solo) say(turn === me ? "Your turn (X)" : "Computer thinking...");
-    else say(turn === me ? `Your turn (${me}) - ${secs}s` : `${oppName()}'s turn (${turn}) - ${secs}s`);
+    if (local) say(`Player ${turn === "X" ? 1 : 2}'s turn (${mk(turn)})`);
+    else if (solo) say(turn === me ? `Your turn (${mk("X")})` : "Computer thinking...");
+    else say(turn === me ? `Your turn (${mk(me)}) - ${secs}s` : `${oppName()}'s turn (${mk(turn)}) - ${secs}s`);
   }
   function startTurn() { deadline = Date.now() + TURN_SECONDS * 1000; draw(); status(); }
 
   function finish(winner, why) {
     if (over) return;
     over = true; clearInterval(tick); clearTimeout(leaveTimer); draw();
-    if (local) say(`Player ${winner === "X" ? 1 : 2} (${winner}) wins!`);
+    if (local || (solo ? winner === "X" : winner === me)) celebrate();
+    if (local) say(`Player ${winner === "X" ? 1 : 2} (${mk(winner)}) wins!`);
     else if (solo) {
       if (winner !== "X") say("The computer wins!");
       else if (cfg.mode === "ai") {
@@ -693,7 +809,7 @@ profile() {
   let avatar = p ? p.avatar : 0;
   panel("Your Profile", `<p>Pick a nickname. Please don't use your real name.</p>
     <input id="name" maxlength="16" placeholder="Nickname" aria-label="Nickname" value="${p ? safe(p.name) : ""}">
-    <div class="avatars">${AVATARS.map((a, i) => `<button data-a="${i}" aria-label="Avatar ${i + 1}">${a}</button>`).join("")}</div>
+    <div class="avatars">${AVATARS.map((a, i) => avatarOwned(i) ? `<button data-a="${i}" aria-label="Avatar ${i + 1}">${a}</button>` : "").join("")}</div>
     <button class="g" id="saveProfile">Save</button><p id="msg"></p>
     <div class="row"><span>Arcade points</span><span>${data.points}</span></div>
     <div class="row"><span>Best Snake score</span><span>${data.best.snake || 0}</span></div>
@@ -704,8 +820,8 @@ profile() {
     <div class="row"><span>Best Reaction Rush time</span><span>${data.best.reaction || "-"} ms</span></div>
     <div class="row"><span>Achievements</span><span>${data.ach.length}/${ACHIEVEMENTS.length}</span></div>`);
   const buttons = [...app.querySelectorAll("[data-a]")];
-  const mark = () => buttons.forEach((b, i) => b.classList.toggle("on", i === avatar));
-  buttons.forEach((b, i) => b.onclick = () => { avatar = i; mark(); });
+  const mark = () => buttons.forEach(b => b.classList.toggle("on", Number(b.dataset.a) === avatar));
+  buttons.forEach(b => b.onclick = () => { avatar = Number(b.dataset.a); mark(); });
   mark();
   $("saveProfile").onclick = () => {
     const value = $("name").value.trim();
@@ -757,7 +873,8 @@ menu() {
     <p>Today's lucky number: <span style="color:#ffc928">${lucky()}</span><br><small>End Snake with this score for +30</small></p>
     <div><button class="v" onclick="show('profile')">${data.profile ? AVATARS[data.profile.avatar] + " " + safe(data.profile.name) : "Create Profile"}</button>
     <button class="y" onclick="show('board')">Leaderboard</button>
-    <button class="g" onclick="show('awards')">Achievements ${data.ach.length}/${ACHIEVEMENTS.length}</button></div>
+    <button class="g" onclick="show('awards')">Achievements ${data.ach.length}/${ACHIEVEMENTS.length}</button>
+    <button class="o" onclick="show('shop')">&#128717; Shop</button></div>${titleLine()}
     ${dailyCard()}
     ${gameGrid(wins)}
     <a class="btn wide o" href="${DOWNLOAD}">Download for Windows</a>
@@ -767,7 +884,7 @@ menu() {
 guess() {
   let number = rand(1, 50), tries = 0, low = 1, high = 50, done = false, hinted = false;
   panel("Sneaky Number", `<p>Guess 1 to 50. After every 3 wrong guesses the number moves!</p>${FORM}
-    <p id="range"></p><button class="y" id="hint">Hint (10 coins)</button><button onclick="show('guess')">New Game</button>`);
+    <p id="range"></p><button class="y" id="hint">${hintLabel()}</button><button onclick="show('guess')">New Game</button>`);
   const range = () => { $("range").textContent = `Range: ${low} to ${high} | Tries: ${tries}`; };
   numberForm(n => {
     if (done) return;
@@ -792,11 +909,11 @@ guess() {
   });
   $("hint").onclick = () => {
     if (done || high - low <= 4) return say("No hint needed right now.");
-    if (!spend(10)) return say("Not enough coins.");
+    if (data.hints > 0) { data.hints--; save(); } else if (!spend(10)) return say("Not enough coins.");
     const q = Math.floor((high - low) / 4);
     hinted = true;
     low = Math.max(low, number - q); high = Math.min(high, number + q);
-    say("The range just got smaller."); range();
+    say("The range just got smaller."); range(); $("hint").textContent = hintLabel();
   };
   range();
 },
@@ -821,7 +938,7 @@ snake() {
       g.fillStyle = "#ff5ca8"; g.fillRect(x*20, y*20, 20, 20);
       g.fillStyle = "#000"; g.font = "bold 13px monospace"; g.textAlign = "center"; g.fillText(n, x*20+10, y*20+15);
     });
-    body.forEach(([x, y], i) => { g.fillStyle = i ? "#42e66c" : "#ffc928"; g.fillRect(x*20+1, y*20+1, 18, 18); });
+    body.forEach(([x, y], i) => { g.fillStyle = skinColor(i); g.fillRect(x*20+1, y*20+1, 18, 18); });
     say(`${over ? "GAME OVER. " : paused ? "PAUSED. " : ""}Eat: ${target}  Score: ${score}`);
   }
   function step() {
@@ -861,6 +978,50 @@ snake() {
   };
   app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => keys && keys(b.dataset.k));
   fill(); draw(); timer = setTimeout(step, 800);
+},
+
+shop(tab = "avatar", note = "") {
+  const TABS = { avatar: "Avatars", theme: "Themes", title: "Titles", snake: "Snake", marks: "Marks", fx: "Effects", extra: "Extras" };
+  const rowHtml = it => {
+    let label = `Buy ${it.price}`, cls = "y", off = false, desc = it.desc || "";
+    if (it.type === "extra") desc = `${it.desc} You have ${it.count()}.`;
+    else if (isEquipped(it)) { label = "Equipped"; cls = ""; off = true; }
+    else if (owned(it)) { label = "Equip"; cls = "v"; }
+    else if (it.req) { label = "Locked"; cls = ""; off = true; desc = `Earn the "${ACHIEVEMENTS.find(a => a[0] === it.req)[1]}" achievement`; }
+    return `<div class="row ${it.req && !owned(it) ? "locked" : ""}"><span style="font-size:24px">${preview(it)}</span>
+      <span>${safe(it.name)}${desc ? `<br><small style="margin:0">${desc}</small>` : ""}</span>
+      <span><button data-id="${it.id}" class="${cls}" style="font-size:14px;padding:8px 10px"${off ? " disabled" : ""}>${label}</button></span></div>`;
+  };
+  panel("Shop", `<p>Spend coins on looks and extras. Nothing here changes your scores.</p>
+    <button class="wide v" id="box">&#127873; Mystery box (${BOX_PRICE} coins)<small>A random item you don't own yet</small></button>
+    <div class="tabs">${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${v}</button>`).join("")}</div>
+    <div id="list">${ITEMS.filter(it => it.type === tab).map(rowHtml).join("")}</div><p id="msg"></p>`);
+  if (note) say(note);
+  app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => screens.shop(b.dataset.t));
+  $("box").onclick = () => {
+    const pool = ITEMS.filter(it => it.type !== "extra" && !it.free && !it.req && !owned(it));
+    if (!pool.length) return screens.shop(tab, "You already own every item!");
+    if (!spend(BOX_PRICE)) return screens.shop(tab, "Not enough coins.");
+    const it = pool[rand(0, pool.length - 1)];
+    data.owned.push(it.id); save(); celebrate();
+    screens.shop(it.type, `Mystery box: you got ${it.name}! ${equipItem(it)}`);
+  };
+  app.querySelectorAll("[data-id]").forEach(b => b.onclick = () => {
+    const it = ITEMS.find(x => x.id === b.dataset.id);
+    if (!it) return;
+    if (it.type === "extra") {
+      if (it.count() >= it.max) return screens.shop(tab, `You can hold up to ${it.max}.`);
+      if (!spend(it.price)) return screens.shop(tab, "Not enough coins.");
+      it.give(); save(); return screens.shop(tab, `Bought ${it.name}!`);
+    }
+    if (!owned(it)) {
+      if (it.req) return;
+      if (!spend(it.price)) return screens.shop(tab, "Not enough coins.");
+      data.owned.push(it.id); save(); celebrate();
+      return screens.shop(tab, `Bought ${it.name}! ${equipItem(it)}`);
+    }
+    screens.shop(tab, equipItem(it));
+  });
 },
 
 ttt() {
@@ -1025,11 +1186,14 @@ data.points = data.points || 0; data.best = data.best || {};
 data.best.brick = data.best.brick || 0; data.best.mole = data.best.mole || 0;
 data.best.reaction = data.best.reaction || 0;
 data.ach = data.ach || [];
+data.owned = data.owned || []; data.hints = data.hints || 0; data.freezes = data.freezes || 0;
+data.streak = data.streak || { last: "", count: 0 };
+data.equip = Object.assign({ theme: "default", snake: "classic", marks: "classic", fx: "none", title: "none" }, data.equip || {});
 // credit wins earned before achievements existed
 if (data.wins.length) unlock("first_win");
 if (data.wins.includes("ttt")) unlock("tactician");
 if (data.wins.includes("boss")) unlock("boss");
-save(); show("menu");
+applyTheme(); save(); show("menu");
 // inline onclick="show(...)" buttons are the only thing the page needs from outside
 window.show = show;
 })();
