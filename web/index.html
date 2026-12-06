@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="google-site-verification: googled5ad6f778f672419.html" content="googled5ad6f778f672419.html">
 <title>Lucky Number Arcade</title>
 <style>
 * { box-sizing: border-box; }
@@ -118,7 +117,7 @@ small { display: block; opacity: .8; margin-top: 10px; }
 .ballx { position: absolute; inset: 0; animation: bx 1.6s linear infinite alternate; }
 .ball { position: absolute; left: 6px; width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: by .8s linear infinite alternate; }
 @keyframes bx { to { transform: translateX(calc(100% - 22px)); } } @keyframes by { from { top: 22px; } to { top: 72px; } }
-.pad { position: absolute; bottom: 8px; left: 0; width: 38px; height: 7px; border-radius: 4px; background: #42e66c; animation: padm 1.6s ease-in-out infinite alternate; }
+.bpad { position: absolute; bottom: 8px; left: 0; width: 38px; height: 7px; border-radius: 4px; background: #42e66c; animation: padm 1.6s ease-in-out infinite alternate; }
 @keyframes padm { from { left: 4px; } to { left: calc(100% - 42px); } }
 /* Whack-a-Mole */
 .holes { position: absolute; left: 50%; top: 50%; width: 110px; height: 84px; margin: -42px 0 0 -55px; display: grid; grid-template-columns: repeat(3, 1fr); }
@@ -169,7 +168,7 @@ const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const $ = id => document.getElementById(id);
 const say = text => { $("msg").textContent = text; };
 const bossOpen = () => ["guess", "snake", "ttt"].every(g => data.wins.includes(g));
-const lucky = () => 3 + Math.floor(Date.now() / 864e5) * 7 % 10;
+const lucky = () => { const d = new Date(); return 3 + Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) * 7 % 10; };
 
 // ---------- daily challenges ----------
 const REWARD = 20;
@@ -382,7 +381,7 @@ const CARDS = {
   memory: { c: "#ff5ca8", name: "Memory Match", logo: "\u{1F0CF}",
     anim: `<div class="mrow">${[7, 3, 7, 3].map(n => `<div class="mc"><b class="bk">?</b><b class="ft">${n}</b></div>`).join("")}</div>` },
   breaker: { c: "#ff9a2e", name: "Brick Breaker", logo: "\u{1F9F1}",
-    anim: `<div class="brk"><i></i><i></i><i></i><i></i><i></i></div><div class="ballx"><div class="ball"></div></div><div class="pad"></div>` },
+    anim: `<div class="brk"><i></i><i></i><i></i><i></i><i></i></div><div class="ballx"><div class="ball"></div></div><div class="bpad"></div>` },
   whack: { c: "#42e66c", name: "Whack-a-Mole", logo: "\u{1F439}",
     anim: `<div class="holes">${[0,1,2,3,4,5,6,7,8].map(i => `<div class="hole">${[1, 5, 6].includes(i) ? `<b style="animation-delay:${[1, 5, 6].indexOf(i) * 0.9}s">\u{1F439}</b>` : ""}</div>`).join("")}</div>` },
   reaction: { c: "#b57bff", name: "Reaction Rush", logo: "⚡",
@@ -663,10 +662,10 @@ breaker() {
       if (score > 0) offerShare(`I scored ${score} in Brick Breaker on Lucky Number Arcade!`);
     }
   }
-  function step(){if(over)return;paddle=Math.max(0,Math.min(320,paddle+move*6));ball.x+=ball.dx;ball.y+=ball.dy;if(ball.x<7||ball.x>393)ball.dx*=-1;if(ball.y<7)ball.dy=Math.abs(ball.dy);if(ball.y+7>=280&&ball.x>=paddle&&ball.x<=paddle+80&&ball.dy>0){ball.dy=-Math.abs(ball.dy);ball.dx+=(ball.x-(paddle+40))/18;}for(const b of bricks){if(b.on&&ball.x+7>b.x&&ball.x-7<b.x+b.w&&ball.y+7>b.y&&ball.y-7<b.y+b.h){b.on=false;ball.dy*=-1;score+=10;break;}}if(ball.y>307)return end(false);if(bricks.every(b=>!b.on))return end(true);draw();timer=setTimeout(step,16);}
+  function step(){if(over)return;paddle=Math.max(0,Math.min(320,paddle+move*6));ball.x+=ball.dx;ball.y+=ball.dy;if(ball.x<7||ball.x>393)ball.dx*=-1;if(ball.y<7)ball.dy=Math.abs(ball.dy);if(ball.y+7>=280&&ball.x>=paddle&&ball.x<=paddle+80&&ball.dy>0){ball.dy=-Math.abs(ball.dy);ball.dx=Math.max(-6,Math.min(6,ball.dx+(ball.x-(paddle+40))/18));}for(const b of bricks){if(b.on&&ball.x+7>b.x&&ball.x-7<b.x+b.w&&ball.y+7>b.y&&ball.y-7<b.y+b.h){b.on=false;ball.dy*=-1;score+=10;break;}}if(ball.y>307)return end(false);if(bricks.every(b=>!b.on))return end(true);draw();timer=setTimeout(step,16);}
   keys=k=>{if(["arrowleft","a"].includes(k.toLowerCase()))move=-1;if(["arrowright","d"].includes(k.toLowerCase()))move=1;};
   document.onkeyup=e=>{if(["ArrowLeft","ArrowRight","a","d","A","D"].includes(e.key))move=0;};
-  canvas.onmousemove=e=>{const r=canvas.getBoundingClientRect();paddle=Math.max(0,Math.min(320,(e.clientX-r.left)*400/r.width-40));};
+  canvas.onpointermove=e=>{const r=canvas.getBoundingClientRect();paddle=Math.max(0,Math.min(320,(e.clientX-r.left)*400/r.width-40));};
   app.querySelectorAll("[data-move]").forEach(b=>{b.onpointerdown=()=>move=Number(b.dataset.move);b.onpointerup=b.onpointerleave=()=>move=0;});
   draw();timer=setTimeout(step,500);
 },
@@ -689,7 +688,7 @@ reaction() {
   panel("Reaction Rush", `<p id="msg">Press START, wait for green, then tap as fast as you can.</p><button class="wide g" id="react">START</button><p id="result"></p><button onclick="show('reaction')">Try Again</button>`);
   const b=$("react");
   b.onclick=()=>{
-    if(state==="waiting"){state="ready";b.disabled=true;b.textContent="WAIT FOR GREEN...";b.style.background="#ff5ca8";timer=setTimeout(()=>{if(state!=="ready")return;state="go";started=performance.now();b.disabled=false;b.textContent="TAP NOW!";b.style.background="#42e66c";say("GO GO GO!");},rand(1500,4000));}
+    if(state==="waiting"){state="ready";b.textContent="WAIT FOR GREEN...";b.style.background="#ff5ca8";timer=setTimeout(()=>{if(state!=="ready")return;state="go";started=performance.now();b.disabled=false;b.textContent="TAP NOW!";b.style.background="#42e66c";say("GO GO GO!");},rand(1500,4000));}
     else if(state==="ready"){clearTimeout(timer);state="false";b.disabled=true;b.textContent="TOO SOON!";say("Too soon! Restart and wait for green.");}
     else if(state==="go"){const ms=Math.round(performance.now()-started);state="done";b.disabled=true;b.textContent="DONE";$("result").textContent=`Your reaction time: ${ms} ms`;report("reaction", { ms });if(ms<350){win("reaction",25);say("Lightning reflexes! +25 coins");offerShare(`My Reaction Rush time was ${ms} ms on Lucky Number Arcade!`);}else say("Nice try! Get under 350 ms to earn coins.");}
   };
