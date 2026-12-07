@@ -295,7 +295,7 @@ function progress(game, r) {
 // ---------- profile and global leaderboard ----------
 const AVATARS = ["\u{1F98A}", "\u{1F43C}", "\u{1F438}", "\u{1F419}", "\u{1F981}", "\u{1F427}", "\u{1F916}", "\u{1F47E}", "\u{1F42F}", "\u{1F984}", "\u{1F409}", "\u{1F47D}", "\u{1F996}", "\u{1F451}", "\u{1F9D9}", "\u{1F977}"];
 const BASE_AVATARS = 8;   // the first 8 are free; the rest are sold in the shop
-let client = null, syncTimer = null;
+let client = null, syncTimer = null, lastSyncError = "";
 function database() {
   const c = window.ARCADE_CONFIG;
   if (!client && c && c.url && c.key && window.supabase) client = window.supabase.createClient(c.url, c.key);
@@ -323,7 +323,7 @@ async function sync() {
       achievements: data.ach.length });
     if (error) throw error;
     return true;
-  } catch (e) { console.warn("Leaderboard sync failed:", e.message); return false; }
+  } catch (e) { lastSyncError = e.message || "unknown error"; console.warn("Leaderboard sync failed:", lastSyncError); return false; }
 }
 function queueSync() {
   clearTimeout(syncTimer);
@@ -345,7 +345,7 @@ async function loadBoard(tab) {
   if (!database()) { box.textContent = "The global leaderboard is not connected yet."; return; }
   box.textContent = "Loading...";
   try {
-    if (data.profile && data.profile.joined) await sync();
+    const synced = data.profile && data.profile.joined ? await sync() : true;
     const me = await userId(false);
     let query = database().from("players").select("*");
     query = lowFirst ? query.not(column, "is", null) : query.gt(column, 0);
@@ -355,6 +355,7 @@ async function loadBoard(tab) {
     box.innerHTML = rows.length ? rows.map((r, i) => `<div class="row ${r.id === me ? "me" : ""}">
       <span>${i + 1}.</span><span>${AVATARS[r.avatar] || ""} ${safe(r.name)}</span><span>${format(Number(r[column]))}</span></div>`).join("")
       : "No scores yet. Be the first!";
+    if (!synced) box.insertAdjacentHTML("beforeend", `<small style="color:#ff5ca8">Your latest scores could not be saved online (${safe(lastSyncError)}).</small>`);
   } catch (e) { box.textContent = "Could not load the leaderboard. Please try again."; console.warn(e.message); }
 }
 
@@ -493,7 +494,7 @@ function bumpStreak() {
   else s.count = 1;
   s.last = dayStr(0);
   const bonus = Math.min(s.count, 10) * 2;
-  data.coins += bonus; save();
+  data.coins += bonus; data.points += bonus; save();
   notify(`${s.count}-day streak! +${bonus} coins`);
 }
 
@@ -952,7 +953,7 @@ snake() {
         over = true;
         const today = new Date().toDateString();
         const bonus = score === lucky() && data.daily !== today;
-        if (bonus) { data.daily = today; data.coins += 30; save(); }
+        if (bonus) { data.daily = today; data.coins += 30; data.points += 30; save(); }
         draw(); if (bonus) say("Daily lucky number! +30 coins");
         if (score > 0) offerShare(`I scored ${score} in Number Snake on Lucky Number Arcade! Can you beat me?`);
         return;
@@ -961,7 +962,7 @@ snake() {
       if (food) {
         foods = foods.filter(f => f !== food);
         if (eating) {
-          score++; target++; data.coins += 2; save();
+          score++; target++; data.coins += 2; data.points += 2; save();
           if (score === 5) win("snake", 10);
           report("snake", { score });
         } else { data.coins = Math.max(0, data.coins - 3); save(); }
