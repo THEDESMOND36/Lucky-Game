@@ -193,6 +193,20 @@ html.light .chip { background: #fff; }
   body.home .inline-side { display: none; }
 }
 html.light .side-card { color: #1b1440; }
+
+/* ---------- 2048 ---------- */
+.b48 { display: grid; gap: 6px; width: 100%; max-width: 340px; aspect-ratio: 1; margin: 10px auto; padding: 6px; border-radius: 10px; background: #0d0a28;
+  touch-action: none; user-select: none; }
+.b48 b { min-height: 0; min-width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-size: 26px; background: #1f1850; color: #0b0826; }
+.b48.five b { font-size: 21px; }
+.b48 b.big { font-size: 20px; } .b48.five b.big { font-size: 16px; }
+.b48 b.stone { background: repeating-linear-gradient(45deg, #3a3560, #3a3560 6px, #2a2550 6px, #2a2550 12px); color: #8f86c8; }
+.b48 b.pop { animation: pop48 .16s ease-out; }
+@keyframes pop48 { from { transform: scale(.6); } to { transform: scale(1); } }
+.t48 { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px 0 0 -46px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.t48 b { display: flex; align-items: center; justify-content: center; border-radius: 5px; font-size: 20px; background: #ffc928; color: #0b0826; animation: slide48 2.4s ease-in-out infinite; }
+.t48 b:nth-child(2) { background: #ffa447; animation-delay: .3s; } .t48 b:nth-child(3) { background: #4db4ff; animation-delay: .6s; } .t48 b:nth-child(4) { background: #ff5ca8; animation-delay: .9s; }
+@keyframes slide48 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(6px, 4px) scale(1.06); } }
 </style>
 </head>
 <body>
@@ -544,6 +558,8 @@ const CARDS = {
     anim: `<div class="holes">${[0,1,2,3,4,5,6,7,8].map(i => `<div class="hole">${[1, 5, 6].includes(i) ? `<b style="animation-delay:${[1, 5, 6].indexOf(i) * 0.9}s">\u{1F439}</b>` : ""}</div>`).join("")}</div>` },
   reaction: { c: "#b57bff", name: "Reaction Rush", logo: "⚡",
     anim: `<div class="rc"><b class="rw">WAIT</b><b class="rt">TAP!</b></div>` },
+  "2048": { c: "#ffa447", name: "2048", logo: "\u{1F522}",
+    anim: `<div class="t48"><b>2</b><b>4</b><b>8</b><b>16</b></div>` },
   boss: { c: "#ff5c5c", name: "Number Boss", logo: "\u{1F479}", anim: `<div class="eyes"><i></i><i></i></div>` }
 };
 function gameGrid(wins) {
@@ -553,11 +569,11 @@ function gameGrid(wins) {
   };
   const boss = bossOpen() ? card("boss")
     : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage"><div class="logo">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
-  return `<div class="games">${["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction"].map(id => card(id)).join("")}${boss}</div>`;
+  return `<div class="games">${["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048"].map(id => card(id)).join("")}${boss}</div>`;
 }
 
 // ---------- home page: featured game, events, recently played ----------
-const FEATURED_POOL = ["guess", "snake", "ttt", "memory", "breaker", "whack"];
+const FEATURED_POOL = ["guess", "snake", "ttt", "memory", "breaker", "whack", "2048"];
 const FEATURED_BONUS = 25;
 const dayNumber = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 const featuredId = () => FEATURED_POOL[dayNumber() % FEATURED_POOL.length];
@@ -700,6 +716,7 @@ const newId = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
 const myName = () => data.profile ? data.profile.name : "Player";
 const myAvatar = () => data.profile ? data.profile.avatar : 0;
 let tttCfg = { mode: "ai" };
+const tttCfgHard48 = { on: false };
 const playTTT = cfg => { tttCfg = cfg; show("tttplay"); };
 
 // online wins pay coins, but only a few per day so two accounts can't farm each other
@@ -1661,6 +1678,103 @@ breaker() {
   canvas.onpointermove=e=>{const r=canvas.getBoundingClientRect();paddle=Math.max(0,Math.min(320,(e.clientX-r.left)*400/r.width-40));};
   app.querySelectorAll("[data-move]").forEach(b=>{b.onpointerdown=()=>move=Number(b.dataset.move);b.onpointerup=b.onpointerleave=()=>move=0;});
   draw();timer=setTimeout(step,500);
+},
+
+"2048"() {
+  let hard = !!(tttCfgHard48.on), n = hard ? 5 : 4, board = [], score = 0, over = false, rewarded = {}, wonShown = false, started = false;
+  const key = () => hard ? "g2048h" : "g2048";
+  const COLORS = { 2: "#eee4da", 4: "#ede0c8", 8: "#f2b179", 16: "#f59563", 32: "#f67c5f", 64: "#f65e3b", 128: "#edcf72", 256: "#edcc61", 512: "#edc850", 1024: "#4db4ff", 2048: "#ff5ca8" };
+  panel("2048", `<p>Slide with arrow keys, W A S D or swipe. Merge equal tiles to reach 2048.</p>
+    <div><button id="m4" class="${hard ? "" : "g"}">Classic 4x4</button><button id="m5" class="${hard ? "r" : ""}" style="${hard ? "background:#ff5c5c" : ""}">Hard 5x5 + stones</button></div>
+    <p id="msg"></p><div class="b48${hard ? " five" : ""}" id="b48" style="grid-template-columns:repeat(${n},1fr);grid-template-rows:repeat(${n},1fr)"></div>
+    <button class="y" id="new48">New Game</button><button onclick="show('menu')">Back</button>
+    <small>Hard mode adds 2 stone blocks that never move, and pays double coins.</small>`);
+  const el = $("b48");
+  const empty = () => { const e = []; board.forEach((row, r) => row.forEach((v, c) => { if (v === 0) e.push([r, c]); })); return e; };
+  function spawn() {
+    const e = empty(); if (!e.length) return;
+    const [r, c] = e[rand(0, e.length - 1)];
+    board[r][c] = Math.random() < (hard ? .25 : .1) ? 4 : 2; popAt = r * n + c;
+  }
+  let popAt = -1;
+  function init() {
+    board = Array.from({ length: n }, () => Array(n).fill(0)); score = 0; over = false; rewarded = {}; wonShown = false;
+    if (hard) for (let k = 0; k < 2; k++) { const e = empty(); const [r, c] = e[rand(0, e.length - 1)]; board[r][c] = -1; }
+    spawn(); spawn(); draw(); started = true;
+  }
+  function slide(line) {
+    const out = line.slice(); let gained = 0, i = 0;
+    while (i < out.length) {
+      if (out[i] === -1) { i++; continue; }
+      let j = i; while (j < out.length && out[j] !== -1) j++;
+      const seg = out.slice(i, j).filter(v => v > 0), res = [];
+      for (let k = 0; k < seg.length; k++) {
+        if (seg[k] === seg[k + 1]) { res.push(seg[k] * 2); gained += seg[k] * 2; k++; } else res.push(seg[k]);
+      }
+      while (res.length < j - i) res.push(0);
+      for (let k = i; k < j; k++) out[k] = res[k - i];
+      i = j;
+    }
+    return { line: out, gained };
+  }
+  // dir: 0 left, 1 right, 2 up, 3 down. Returns the new board and the points gained, or null if nothing moves.
+  function move(b, dir) {
+    const next = b.map(r => r.slice()); let gained = 0, changed = false;
+    for (let i = 0; i < n; i++) {
+      let line = dir < 2 ? next[i].slice() : next.map(r => r[i]);
+      if (dir % 2 === 1) line.reverse();
+      const res = slide(line); gained += res.gained;
+      let out = res.line; if (dir % 2 === 1) out = out.slice().reverse();
+      for (let k = 0; k < n; k++) {
+        const old = dir < 2 ? next[i][k] : next[k][i];
+        if (old !== out[k]) changed = true;
+        if (dir < 2) next[i][k] = out[k]; else next[k][i] = out[k];
+      }
+    }
+    return changed ? { board: next, gained } : null;
+  }
+  const stuck = () => [0, 1, 2, 3].every(d => !move(board, d));
+  function draw() {
+    el.innerHTML = board.flat().map((v, i) => v === -1 ? `<b class="stone">&#9632;</b>`
+      : v === 0 ? "<b></b>" : `<b class="${v >= 1000 ? "big" : ""}${i === popAt ? " pop" : ""}" style="background:${COLORS[v] || "#ff5ca8"}">${v}</b>`).join("");
+    popAt = -1;
+    const best = data.best[key()] || 0;
+    if (!over) say(`Score: ${score}   Best: ${Math.max(best, score)}`);
+  }
+  function reward() {
+    const top = Math.max(...board.flat()), mult = hard ? 2 : 1;
+    [[512, 15], [1024, 25], [2048, 60]].forEach(([tile, coins]) => {
+      if (top >= tile && !rewarded[tile]) { rewarded[tile] = true; win("2048", coins * mult); notify(`${tile} tile! +${coins * mult} coins`); }
+    });
+  }
+  function finish(text) {
+    over = true;
+    const top = Math.max(...board.flat());
+    if (score > (data.best[key()] || 0)) { data.best[key()] = score; save(); }
+    report("2048", { score, tile: top, hard });
+    say(`${text} Score ${score}, best tile ${top}.`);
+    if (score > 0) offerShare(`I scored ${score} in ${hard ? "Hard " : ""}2048 on Lucky Number Arcade! Can you beat it?`);
+  }
+  function go(dir) {
+    if (over || !started) return;
+    const res = move(board, dir); if (!res) return;
+    board = res.board; score += res.gained; spawn(); reward(); draw();
+    if (Math.max(...board.flat()) >= 2048 && !wonShown) { wonShown = true; unlock("first_win"); notify("You made 2048! Keep going for a higher score."); }
+    if (stuck()) finish("No more moves!");
+  }
+  const MAP = { ArrowLeft: 0, a: 0, A: 0, ArrowRight: 1, d: 1, D: 1, ArrowUp: 2, w: 2, W: 2, ArrowDown: 3, s: 3, S: 3 };
+  keys = k => { if (k in MAP) go(MAP[k]); };
+  let sx = 0, sy = 0;
+  el.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener("touchend", e => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 0) : (dy > 0 ? 3 : 2));
+  }, { passive: true });
+  $("new48").onclick = () => { if (!over && score > 0) finish("Game ended."); const o = $("shareBox"); if (o) o.remove(); init(); };
+  $("m4").onclick = () => { tttCfgHard48.on = false; show("2048"); };
+  $("m5").onclick = () => { tttCfgHard48.on = true; show("2048"); };
+  init();
 },
 
 whack() {
