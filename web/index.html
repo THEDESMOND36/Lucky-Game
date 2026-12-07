@@ -175,12 +175,32 @@ html.light .marquee { color: #00778a; background: #fff; box-shadow: none; }
 html.light .banner { color: #1b1440; background: #fff; }
 html.light .label { color: #00778a; text-shadow: none; }
 html.light .chip { background: #fff; }
+
+/* ---------- side columns on wide screens ---------- */
+.side { display: none; }
+.side-card { margin: 0 0 14px; padding: 12px; text-align: left; background: var(--panel); border: 2px solid var(--c, #19e6ff); border-radius: 12px;
+  box-shadow: 0 0 14px var(--c, #19e6ff), inset 0 0 12px rgba(255,255,255,.05); }
+.side-card h3 { margin: 0 0 8px; color: var(--c, #19e6ff); text-shadow: 0 0 8px var(--c, #19e6ff); font-size: 16px; letter-spacing: 1px; text-align: center; }
+.side-card .row { margin: 4px 0; padding: 6px 8px; font-size: 14px; }
+.side-card small { display: block; margin: 6px 0 0; font-size: 12px; }
+.bar { position: relative; overflow: hidden; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c, #19e6ff); opacity: .28; border-radius: 8px; }
+.bar span { position: relative; }
+@media (min-width: 1180px) {
+  body.home .side { display: block; position: fixed; top: 90px; width: 250px; max-height: calc(100vh - 110px); overflow: auto; scrollbar-width: none; }
+  body.home #sideL { right: calc(50% + 284px); }
+  body.home #sideR { left: calc(50% + 284px); }
+  body.home .inline-side { display: none; }
+}
+html.light .side-card { color: #1b1440; }
 </style>
 </head>
 <body>
 <div id="sky"></div>
 <header><button class="y" onclick="show('menu')">Menu</button><div class="mid"><button class="icon g" id="musicBtn" aria-label="Music on or off">&#127925;</button><button class="icon v" onclick="show('settings')" aria-label="Settings">&#9881;&#65039;</button></div><div class="btn v" id="coins"></div></header>
+<aside class="side" id="sideL" aria-label="Highlights"></aside>
 <main id="app"></main>
+<aside class="side" id="sideR" aria-label="Trending"></aside>
 <div id="toast" role="status"></div>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -255,6 +275,7 @@ function notify(text) {
 }
 function report(game, result) {
   progress(game, result);
+  countPlay(game);
   weekEvent("plays"); if (game === "snake") weekEvent("snake", result.score);
   const done = doneToday();
   todaysChallenges().filter(c => c.game === game && !done.includes(c.id) && c.test(result)).forEach(c => {
@@ -271,6 +292,23 @@ function dailyCard() {
     ? `<div class="done"><span>&#10004;</span><span>${c.text}</span><span>Done</span></div>`
     : `<div><span>&#9675;</span><span>${c.text}</span><span>+${REWARD}</span></div>`).join("")}
     <small>${count === 3 ? "All done! " : ""}New challenges every day.<br>Streak: ${streakNow()} day${streakNow() === 1 ? "" : "s"} &#128293;${data.freezes ? ` &middot; &#10052; freeze x${data.freezes}` : ""}</small></div>`;
+}
+
+// ---------- Player of the Day / trending ----------
+const utcDay = () => Math.floor(Date.now() / 864e5);
+function dayState() {
+  if (!data.dp || data.dp.id !== utcDay()) data.dp = { id: utcDay(), base: data.points || 0 };
+  return data.dp;
+}
+const dayPoints = () => Math.max(0, (data.points || 0) - dayState().base);
+const lastPlay = {};
+function countPlay(game) {
+  const db = database();
+  if (!db || !CARDS[game]) return;
+  const now = Date.now();
+  if (now - (lastPlay[game] || 0) < 60000) return;      // at most one count a minute per game from one browser
+  lastPlay[game] = now;
+  try { db.rpc("count_play", { p_game: game }).then(() => {}, () => {}); } catch (e) {}
 }
 
 // ---------- weekly tournament ----------
@@ -311,6 +349,7 @@ async function weeklySync() {
     await userId(true);
     const { error } = await database().rpc("weekly_submit", { p_name: p.name, p_avatar: p.avatar, p_points: Math.min(3000, weekPoints()) });
     if (error) throw error;
+    try { await database().rpc("daily_submit", { p_name: p.name, p_avatar: p.avatar, p_points: Math.min(1000, dayPoints()) }); } catch (e) {}
     return true;
   } catch (e) { console.warn("Weekly sync failed:", e.message || e); return false; }
 }
@@ -469,7 +508,8 @@ async function loadBoard(tab) {
 }
 
 function show(name) {
-  wk(); rememberGame(name);
+  wk(); dayState(); rememberGame(name);
+  document.body.classList.toggle("home", name === "menu");
   clearTimeout(timer); keys = null; current = name;
   if (cleanup) { const c = cleanup; cleanup = null; c(); }
   screens[name]();
@@ -1037,14 +1077,38 @@ function toggleMusic() {
   if (current === "settings") screens.settings(); else notify(o.music ? "Music on" : "Music off");
 }
 
-async function showChampion() {
-  const db = database(); if (!db) return;
-  try {
-    const { data: rows, error } = await db.rpc("weekly_champions");
-    if (error || !rows || !rows.length || current !== "menu" || !$("champ")) return;
-    const c = rows[0];
-    $("champ").innerHTML = `<div class="banner" style="--c:#ffc928" onclick="show('weekly')" role="button" tabindex="0"><b>&#128081; Weekly Champion</b><br>${AVATARS[c.avatar] || ""} ${safe(c.name)} won the week of ${safe(c.week_start)} with ${Number(c.points)} points. Can you beat them?</div>`;
-  } catch (e) {}
+const sideCard = (key, title, color) => `<div class="side-card" data-fill="${key}" style="--c:${color}"><h3>${title}</h3><div class="body">Loading...</div></div>`;
+const sideLeft = () => sideCard("champ", "&#128081; WEEKLY CHAMPION", "#ffc928") + sideCard("pod", "&#11088; PLAYER OF THE DAY", "#ff2fd6");
+const sideRight = () => sideCard("trend", "&#128293; TRENDING", "#ff9a2e") + sideCard("toprank", "&#127942; TOP ONLINE PLAYERS", "#19e6ff");
+async function fillSide() {
+  const db = database();
+  const put = (key, html) => document.querySelectorAll(`[data-fill="${key}"]`).forEach(card => {
+    if (html === null) card.style.display = "none"; else card.querySelector(".body").innerHTML = html;
+  });
+  const who = r => `${AVATARS[r.avatar] || ""} ${safe(r.name)}`;
+  if (!db) { ["champ", "pod", "trend", "toprank"].forEach(k => put(k, null)); return; }
+  const call = async (name) => { try { const r = await db.rpc(name); return r.error ? null : r.data; } catch (e) { return null; } };
+  const [champs, top, trend] = await Promise.all([call("weekly_champions"), call("daily_top"), call("trending")]);
+  let ranks = null;
+  try { const r = await db.from("ttt_stats").select("*").order("rating", { ascending: false }).limit(3); ranks = r.error ? null : r.data; } catch (e) {}
+  if (current !== "menu") return;
+  put("champ", champs && champs.length
+    ? `<div class="row" onclick="show('weekly')" style="cursor:pointer"><span>${who(champs[0])}</span><span>${Number(champs[0].points)} pts</span></div><small>Week of ${safe(champs[0].week_start)}. Can you beat them?</small>`
+    : `<small style="margin:0">The first champion will be crowned when this week ends.</small>`);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const todays = (top || []).filter(r => r.day === todayIso), yest = (top || []).find(r => r.day !== todayIso);
+  put("pod", top === null ? null :
+    (todays.length ? todays.map((r, i) => `<div class="row"><span>${i + 1}.</span><span>${who(r)}</span><span>${Number(r.points)}</span></div>`).join("")
+      : `<small style="margin:0">Nobody has scored today yet. Join the weekly tournament to compete!</small>`)
+    + (yest ? `<small>Yesterday's star: ${who(yest)} (${Number(yest.points)} pts)</small>` : ""));
+  const known = (trend || []).filter(r => CARDS[r.game]);
+  const max = Math.max(1, ...known.map(r => Number(r.plays)));
+  put("trend", trend === null ? null : known.length
+    ? known.slice(0, 5).map((r, i) => `<div class="row bar" style="--c:${CARDS[r.game].c}" onclick="show('${r.game}')"><i style="width:${Math.round(Number(r.plays) / max * 100)}%"></i><span>${i + 1}. ${CARDS[r.game].logo} ${CARDS[r.game].name}</span></div>`).join("") + `<small>Most played this week</small>`
+    : `<small style="margin:0">Play a few games and this fills up!</small>`);
+  put("toprank", ranks === null ? null : ranks.length
+    ? ranks.map((r, i) => `<div class="row"><span>${i + 1}.</span><span>${who(r)}</span><span>${Number(r.rating)}</span></div>`).join("") + `<small onclick="show('tttrank')" style="cursor:pointer;text-decoration:underline">See the full ranking</small>`
+    : `<small style="margin:0">No ranked games yet.</small>`);
 }
 const screens = {
 profile() {
@@ -1121,7 +1185,7 @@ menu() {
   app.innerHTML = `<h1 class="neon">LUCKY NUMBER<br><em>ARCADE</em></h1>
     <div class="marquee" aria-hidden="true"><span>${ticker}</span></div>
     ${events.map(e => `<div class="banner" style="--c:${e.color}"><b>${e.name}</b><br>${e.text}</div>`).join("")}
-    <div id="champ"></div>
+    <div class="inline-side">${sideLeft()}${sideRight()}</div>
     <div class="label">GAME OF THE DAY</div>
     <div class="games one"><button class="gcard" style="--c:${fk.c}" onclick="show('${fid}')"><div class="stage"><div class="logo">${fk.logo}</div><div class="anim">${fk.anim}</div></div>
       <div class="gname">${fk.name} &middot; ${claimed ? "bonus claimed &#10004;" : `first win today: +${FEATURED_BONUS} coins`}</div></button></div>
@@ -1138,7 +1202,8 @@ menu() {
     ${gameGrid(wins)}
     <a class="btn wide o" href="${DOWNLOAD}">Download for Windows</a>
     <small>The Windows app is unsigned, so Windows may show a warning. Web and app progress are saved separately.</small>`;
-  showChampion();
+  $("sideL").innerHTML = sideLeft(); $("sideR").innerHTML = sideRight();
+  fillSide();
 },
 
 guess() {
