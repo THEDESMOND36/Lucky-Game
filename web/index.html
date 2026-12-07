@@ -150,6 +150,8 @@ html.reduce #sky, html.reduce .fx { display: none; }
 .icon { padding: 8px 12px; margin: 5px 3px; font-size: 20px; }
 .icon.off { filter: grayscale(1); opacity: .6; }
 header .mid { display: flex; align-items: center; }
+#coins { white-space: nowrap; }
+@media (max-width: 420px) { header { padding: 10px 8px; } header > button, #coins { font-size: 15px; padding: 9px 10px; } .icon { padding: 7px 9px; } }
 
 /* ---------- neon arcade home page ---------- */
 .neon { font-size: clamp(30px, 8.5vw, 54px); line-height: 1.05; margin: 10px 0 6px; color: #fff; letter-spacing: 2px;
@@ -221,11 +223,46 @@ html.light .qmap div { background: #ece8ff; }
 .qst b { position: absolute; left: 10px; top: 6px; transform-origin: 80% 90%; animation: swing 1s ease-in-out infinite alternate; }
 .qst i { position: absolute; right: 4px; top: 10px; font-style: normal; font-size: 34px; color: #ffc928; animation: pop48 1s ease-in-out infinite alternate; }
 @keyframes swing { from { transform: rotate(-35deg); } to { transform: rotate(30deg); } }
+
+/* ---------- backgrounds ---------- */
+#sky span.tw { bottom: auto; position: fixed; opacity: .5; animation: twinkle 3.2s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: .15; transform: scale(.8); } 50% { opacity: .9; transform: scale(1.15); } }
+#sky span.bub { color: #7fe9ff; opacity: .22; }
+#sky span.mx { bottom: auto; top: -40px; font-size: 22px; color: #2dff7a; opacity: .55; text-shadow: 0 0 8px #2dff7a; animation: drop linear infinite; }
+@keyframes drop { to { transform: translateY(115vh); } }
+body[data-bg="grid"] { background-image: radial-gradient(circle at 50% 105%, rgba(255,47,214,.4), transparent 55%),
+  linear-gradient(rgba(25,230,255,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(25,230,255,.16) 1px, transparent 1px), linear-gradient(var(--bg1), var(--bg2));
+  background-size: 100% 100%, 46px 46px, 46px 46px, 100% 100%; }
+body[data-bg="aurora"]::before { content: ""; position: fixed; inset: -10%; z-index: -1; filter: blur(34px); opacity: .55;
+  background: radial-gradient(ellipse at 20% 30%, #19ffb0 0, transparent 45%), radial-gradient(ellipse at 75% 20%, #8a5bff 0, transparent 45%), radial-gradient(ellipse at 55% 70%, #19c8ff 0, transparent 40%);
+  animation: auro 16s ease-in-out infinite alternate; }
+@keyframes auro { to { transform: translate(6%, 5%) scale(1.15) rotate(6deg); } }
+html.light body[data-bg="aurora"]::before { opacity: .3; }
+
+/* ---------- navigation ---------- */
+#nav { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; padding: 0 10px 8px; }
+#nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; padding: 7px 12px; min-width: 72px; font-size: 13px;
+  background: rgba(0,0,0,.28); color: #fff; border: 2px solid transparent; border-bottom-width: 3px; }
+#nav button span { font-size: 20px; line-height: 1; }
+#nav button.on { background: var(--panel); color: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
+html.light #nav button { background: #fff; color: #1b1440; }
+html.light #nav button.on { color: var(--accent); }
+@media (max-width: 700px) {
+  #nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; flex-wrap: nowrap; gap: 2px; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: var(--panel); border-top: 2px solid var(--accent); box-shadow: 0 -4px 18px rgba(0,0,0,.4); }
+  #nav button { flex: 1; min-width: 0; padding: 6px 2px; font-size: 11px; }
+  main { padding-bottom: 96px; }
+  #toast { bottom: 84px; }
+}
+.hub { display: block; width: 100%; margin: 10px 0; text-align: left; }
+.hub small { display: block; margin: 4px 0 0; font-size: 13px; color: inherit; opacity: .85; }
+.tabs.cats button { font-size: 14px; padding: 7px 10px; }
 </style>
 </head>
 <body>
 <div id="sky"></div>
-<header><button class="y" onclick="show('menu')">Menu</button><div class="mid"><button class="icon g" id="musicBtn" aria-label="Music on or off">&#127925;</button><button class="icon v" onclick="show('settings')" aria-label="Settings">&#9881;&#65039;</button></div><div class="btn v" id="coins"></div></header>
+<header><button class="y" onclick="show('menu')">Home</button><div class="mid"><button class="icon g" id="musicBtn" aria-label="Music on or off">&#127925;</button><button class="icon v" onclick="show('settings')" aria-label="Settings">&#9881;&#65039;</button></div><div class="btn v" id="coins"></div></header>
+<nav id="nav" aria-label="Main sections"></nav>
 <aside class="side" id="sideL" aria-label="Highlights"></aside>
 <main id="app"></main>
 <aside class="side" id="sideR" aria-label="Trending"></aside>
@@ -536,9 +573,18 @@ async function loadBoard(tab) {
   } catch (e) { box.textContent = "Could not load the leaderboard. Please try again."; console.warn(e.message); }
 }
 
+const NAV = [["menu", "\u{1F3E0}", "Home"], ["games", "\u{1F3AE}", "Games"], ["compete", "\u{1F3C6}", "Compete"], ["shop", "\u{1F6CD}\uFE0F", "Shop"], ["profile", "\u{1F464}", "Profile"], ["customize", "\u{1F3A8}", "Style"]];
+const SECTION = { menu: "menu", games: "games", guess: "games", snake: "games", ttt: "games", tttmode: "games", tttroom: "games", tttplay: "games", tttsearch: "games", tttranked: "games",
+  memory: "games", breaker: "games", whack: "games", reaction: "games", "2048": "games", quest: "games", boss: "games",
+  compete: "compete", board: "compete", tttrank: "compete", weekly: "compete", shop: "shop", profile: "profile", awards: "profile", customize: "customize", settings: "customize" };
+function buildNav() {
+  $("nav").innerHTML = NAV.map(([id, icon, label]) => `<button data-s="${id}"><span>${icon}</span>${label}</button>`).join("");
+  $("nav").querySelectorAll("button").forEach(b => b.onclick = () => show(b.dataset.s));
+}
+const markNav = name => $("nav").querySelectorAll("button").forEach(b => { const on = b.dataset.s === SECTION[name]; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
 function show(name) {
   wk(); dayState(); rememberGame(name);
-  document.body.classList.toggle("home", name === "menu");
+  document.body.classList.toggle("home", name === "menu"); markNav(name);
   clearTimeout(timer); keys = null; current = name;
   if (cleanup) { const c = cleanup; cleanup = null; c(); }
   screens[name]();
@@ -579,14 +625,17 @@ const CARDS = {
     anim: `<div class="qst"><b>\u2694\uFE0F</b><i>7</i></div>` },
   boss: { c: "#ff5c5c", name: "Number Boss", logo: "\u{1F479}", anim: `<div class="eyes"><i></i><i></i></div>` }
 };
-function gameGrid(wins) {
-  const card = (id, extra = "") => {
+const GAME_CAT = { guess: "puzzle", "2048": "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
+function gameGrid(wins, cat = "all") {
+  const card = id => {
     const k = CARDS[id];
-    return `<button class="gcard ${extra}" style="--c:${k.c}" onclick="show('${id}')"><div class="stage"><div class="logo">${k.logo}</div><div class="anim">${k.anim}</div></div><div class="gname">${k.name}</div></button>`;
+    return `<button class="gcard" style="--c:${k.c}" onclick="show('${id}')"><div class="stage"><div class="logo">${k.logo}</div><div class="anim">${k.anim}</div></div><div class="gname">${k.name}</div></button>`;
   };
-  const boss = bossOpen() ? card("boss")
+  const ids = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "quest"].filter(id => cat === "all" || GAME_CAT[id] === cat);
+  const showBoss = cat === "all" || cat === "story";
+  const boss = !showBoss ? "" : bossOpen() ? card("boss")
     : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage"><div class="logo">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
-  return `<div class="games">${["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "quest"].map(id => card(id)).join("")}${boss}</div>`;
+  return `<div class="games">${ids.map(card).join("")}${boss}</div>`;
 }
 
 // ---------- home page: featured game, events, recently played ----------
@@ -619,8 +668,16 @@ const THEMES = {
   forest:  { bg1: "#04170d", bg2: "#1f6b3a", panel: "#0b2415", accent: "#9be564", shadow: "#14532d" },
   ocean:   { bg1: "#021526", bg2: "#0b6fa4", panel: "#08213a", accent: "#5eead4", shadow: "#0e7490" },
   neon:    { bg1: "#0a0014", bg2: "#3a0066", panel: "#11001f", accent: "#00fff0", shadow: "#ff00aa" },
-  candy:   { bg1: "#3b0a45", bg2: "#e0529c", panel: "#4a1157", accent: "#ffe66d", shadow: "#ff6fb5" }
+  candy:   { bg1: "#3b0a45", bg2: "#e0529c", panel: "#4a1157", accent: "#ffe66d", shadow: "#ff6fb5" },
+  midnight: { bg1: "#02030f", bg2: "#16245c", panel: "#0a1030", accent: "#8ab4ff", shadow: "#3b5bdb" },
+  ruby:    { bg1: "#1a0006", bg2: "#8a1030", panel: "#26030f", accent: "#ff8fa3", shadow: "#c2185b" },
+  retro:   { bg1: "#000800", bg2: "#073b12", panel: "#021203", accent: "#39ff14", shadow: "#0a7a1f" },
+  aurora:  { bg1: "#021a1a", bg2: "#5b2a9e", panel: "#0b2a2e", accent: "#7dffb5", shadow: "#1fd1a6" },
+  gold:    { bg1: "#0b0903", bg2: "#4a3500", panel: "#171103", accent: "#ffd23f", shadow: "#b8860b" },
+  sakura:  { bg1: "#2a0a1c", bg2: "#c24d83", panel: "#3a1229", accent: "#ffd6e8", shadow: "#ff9ac1" }
 };
+const BGS = { numbers: "\u{1F522}", none: "\u{1F6AB}", stars: "\u2728", bubbles: "\u{1FAE7}", grid: "\u{1F4A0}", matrix: "\u{1F7E9}", aurora: "\u{1F30C}" };
+const TRACK_ICONS = { lullaby: "\u{1F319}", arcade: "\u{1F579}\uFE0F", chill: "\u2615", space: "\u{1F680}", bounce: "\u{1F43E}" };
 const SNAKES = {
   classic: { head: "#ffc928", body: "#42e66c" }, neon: { head: "#00fff0", body: "#ff00aa" },
   fire: { head: "#fff3b0", body: "#ff5c2e" }, ice: { head: "#ffffff", body: "#4db4ff" },
@@ -641,6 +698,14 @@ const ITEMS = [
     .map(([k, n, p], i) => make("avatar", k, n, p, { v: BASE_AVATARS + i })),
   make("theme", "default", "Classic", 0, { free: true }), make("theme", "sunset", "Sunset", 150), make("theme", "forest", "Forest", 150),
   make("theme", "ocean", "Ocean", 200), make("theme", "neon", "Neon", 250), make("theme", "candy", "Candy", 250),
+  make("theme", "midnight", "Midnight", 150), make("theme", "ruby", "Ruby", 150), make("theme", "retro", "Retro Terminal", 200),
+  make("theme", "aurora", "Aurora", 250), make("theme", "gold", "Golden Hour", 300), make("theme", "sakura", "Sakura", 200),
+  make("bg", "numbers", "Falling numbers", 0, { free: true }), make("bg", "none", "Plain (calm)", 0, { free: true }),
+  make("bg", "stars", "Twinkling stars", 80), make("bg", "bubbles", "Bubbles", 100), make("bg", "grid", "Synthwave grid", 150),
+  make("bg", "matrix", "Digital rain", 150), make("bg", "aurora", "Northern lights", 200),
+  make("music", "lullaby", "Sweet Lullaby", 0, { free: true, desc: "Gentle music box" }), make("music", "arcade", "Arcade Chiptune", 0, { free: true, desc: "Bouncy 8-bit" }),
+  make("music", "chill", "Lofi Chill", 100, { desc: "Warm and relaxed" }), make("music", "space", "Starlight Drift", 120, { desc: "Slow and dreamy" }),
+  make("music", "bounce", "Happy Bounce", 100, { desc: "Cheerful and bright" }),
   make("title", "none", "No title", 0, { free: true, text: "" }),
   make("title", "lucky", "Lucky Charm", 80, { text: "Lucky Charm" }), make("title", "wizard", "Number Wizard", 120, { text: "Number Wizard" }),
   make("title", "speed", "Speed Demon", 150, { text: "Speed Demon" }), make("title", "roller", "High Roller", 250, { text: "High Roller" }),
@@ -665,6 +730,16 @@ const avatarOwned = i => i < BASE_AVATARS || ITEMS.some(it => it.type === "avata
 const mk = s => MARKS[equippedItem("marks").key][s === "X" ? 0 : 1];
 const skinColor = i => { const s = SNAKES[equippedItem("snake").key]; return i ? (s.rainbow ? `hsl(${i * 40 % 360}, 90%, 60%)` : s.body) : s.head; };
 const titleLine = () => { const t = equippedItem("title").text; return t ? `<p style="margin:6px 0"><small style="margin:0;color:var(--accent)">&#127991; ${safe(t)}</small></p>` : ""; };
+function buildSky(key) {
+  const sky = $("sky"); sky.innerHTML = ""; document.body.dataset.bg = key;
+  const add = (text, css, cls) => { const e = document.createElement("span"); e.textContent = text; Object.assign(e.style, css); if (cls) e.className = cls; sky.appendChild(e); };
+  if (key === "numbers") "3 7 9 5 1 8 2 4 6 7".split(" ").forEach((n, i) => add(n, { left: (i * 10 + 3) + "%", color: ["#ffc928", "#42e66c", "#4db4ff", "#ff5ca8"][i % 4],
+    animationDuration: (12 + i % 5 * 3) + "s", animationDelay: -i * 2.3 + "s" }));
+  if (key === "stars") for (let i = 0; i < 46; i++) add(i % 5 ? "\u00B7" : "\u2726", { left: rand(0, 98) + "%", top: rand(0, 96) + "%", fontSize: rand(18, 34) + "px",
+    animationDelay: -rand(0, 40) / 10 + "s", color: ["#fff", "#ffe66d", "#9fd8ff"][i % 3] }, "tw");
+  if (key === "bubbles") for (let i = 0; i < 16; i++) add("\u25CF", { left: rand(0, 96) + "%", fontSize: rand(14, 54) + "px", animationDuration: rand(10, 26) + "s", animationDelay: -rand(0, 26) + "s" }, "bub");
+  if (key === "matrix") for (let i = 0; i < 26; i++) add(["0", "1", "7", "3"][i % 4], { left: (i * 3.9 + 1) + "%", animationDuration: rand(6, 14) + "s", animationDelay: -rand(0, 14) + "s" }, "mx");
+}
 function applyTheme() {
   const t = THEMES[equippedItem("theme").key], st = document.documentElement.style, o = settingsNow();
   document.documentElement.classList.toggle("light", o.mode === "light");
@@ -713,6 +788,8 @@ function equipItem(it) {
     data.profile.avatar = it.v;
   } else data.equip[it.type] = it.key;
   save(); if (it.type === "theme") applyTheme();
+  if (it.type === "bg") buildSky(it.key);
+  if (it.type === "music") Sound.restart();
   return `${it.name} equipped.`;
 }
 function preview(it) {
@@ -722,6 +799,8 @@ function preview(it) {
   if (it.type === "marks") return MARKS[it.key].join("");
   if (it.type === "fx") return FX_SETS[it.key] ? FX_SETS[it.key][0] : "\u{1F6AB}";
   if (it.type === "title") return "\u{1F3F7}";
+  if (it.type === "bg") return BGS[it.key];
+  if (it.type === "music") return TRACK_ICONS[it.key];
   return it.key === "hints" ? "\u{1F4A1}" : "\u2744";
 }
 
@@ -1041,8 +1120,20 @@ function settingsNow() {
 // Everything is made with the browser's built-in synthesizer, so there are no audio files to download.
 const Sound = (() => {
   let ctx = null, out = null, mus = null, fx = null, timer = null, next = 0, bar = 0, beat = 0, unlocked = false;
-  const EIGHTH = 0.36, CHORDS = [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]];   // C, Am, F, G
-  const PATTERN = [0, 1, 2, 3, 2, 1, 2, 1], PENT = [72, 74, 76, 79, 81, 84];
+  let previewKey = null;
+  const TRACKS = {
+    lullaby: { eighth: .36, chords: [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]], pattern: [0, 1, 2, 3, 2, 1, 2, 1],
+      wave: "triangle", vol: .15, sparkle: true, pad: .11, mel: .55, pent: [72, 74, 76, 79, 81, 84] },
+    arcade: { eighth: .17, chords: [[57, 60, 64, 69], [53, 57, 60, 65], [48, 52, 55, 60], [55, 59, 62, 67]], pattern: [0, 2, 1, 3, 0, 2, 1, 3],
+      wave: "square", vol: .04, len: .22, bass: .09, mel: .6, melWave: "square", melVol: .035, melLen: .3, pent: [69, 72, 74, 76, 79, 81] },
+    chill: { eighth: .42, chords: [[57, 60, 64, 67], [62, 65, 69, 72], [55, 59, 62, 65], [60, 64, 67, 71]], pattern: [0, 2, 1, 3, 2, 1, 0, 1],
+      wave: "sine", vol: .12, len: 1.1, pad: .1, bass: .08, mel: .35, pent: [69, 72, 74, 76, 79] },
+    space: { eighth: .55, chords: [[48, 55, 60, 67], [53, 60, 65, 72], [50, 57, 62, 69], [55, 62, 67, 74]], pattern: [0, -1, 1, -1, 2, -1, 3, -1],
+      wave: "sine", vol: .1, len: 2.2, pad: .16, mel: .3, melLen: 3, melVol: .06, pent: [79, 81, 84, 86, 88] },
+    bounce: { eighth: .22, chords: [[60, 64, 67, 72], [55, 59, 62, 67], [57, 60, 64, 69], [53, 57, 60, 65]], pattern: [0, 2, 3, 2, 1, 2, 3, 2],
+      wave: "triangle", vol: .12, len: .5, bass: .1, mel: .5, melWave: "triangle", melVol: .07, melLen: .6, pent: [72, 74, 76, 79, 81] }
+  };
+  const trackCfg = () => TRACKS[previewKey || equippedItem("music").key] || TRACKS.lullaby;
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   function init() {
     if (ctx) return true;
@@ -1064,22 +1155,23 @@ const Sound = (() => {
   }
   function schedule() {
     while (next < ctx.currentTime + .9) {
-      const chord = CHORDS[bar % 4], i = beat % 8, note = chord[PATTERN[i]];
-      tone(mus, hz(note), next, 1.3, .15, "triangle");               // music-box arpeggio
-      tone(mus, hz(note + 12), next, .45, .025);                       // little sparkle on top
-      if (i === 0) {                                                   // soft pad for the whole bar
-        tone(mus, hz(chord[0] - 12), next, EIGHTH * 8 + .4, .11, "sine", .6);
-        tone(mus, hz(chord[2] - 12), next, EIGHTH * 8 + .4, .06, "sine", .8);
+      const c = trackCfg(), chord = c.chords[bar % c.chords.length], i = beat % 8, idx = c.pattern[i], len = c.eighth * 8 + .4;
+      if (idx >= 0) {
+        const note = chord[idx];
+        tone(mus, hz(note), next, c.len || 1.3, c.vol, c.wave);
+        if (c.sparkle) tone(mus, hz(note + 12), next, .45, .025);
       }
-      if (i % 2 === 0 && Math.random() < .55) tone(mus, hz(PENT[Math.floor(Math.random() * PENT.length)]), next + .02, 1.8, .08);
-      next += EIGHTH; beat++; if (beat % 8 === 0) bar++;
+      if (c.bass && (i === 0 || i === 4)) tone(mus, hz(chord[0] - 12), next, c.eighth * 3, c.bass, "triangle");
+      if (i === 0 && c.pad) { tone(mus, hz(chord[0] - 12), next, len, c.pad, "sine", .6); tone(mus, hz(chord[2] - 12), next, len, c.pad * .55, "sine", .8); }
+      if (i % 2 === 0 && Math.random() < c.mel) tone(mus, hz(c.pent[Math.floor(Math.random() * c.pent.length)]), next + .02, c.melLen || 1.8, c.melVol || .08, c.melWave || "sine");
+      next += c.eighth; beat++; if (beat % 8 === 0) bar++;
     }
   }
   function refresh() {
     const o = settingsNow(), btn = document.getElementById("musicBtn");
     if (btn) btn.classList.toggle("off", !o.music);
     if (!ctx || !unlocked) return;
-    if (o.music && !document.hidden) {
+    if ((o.music || previewKey) && !document.hidden) {
       mus.gain.setTargetAtTime(Math.max(0, o.volume) / 50, ctx.currentTime, .3);
       if (!timer) { next = ctx.currentTime + .1; schedule(); timer = setInterval(schedule, 250); }
     } else if (timer) {
@@ -1087,6 +1179,9 @@ const Sound = (() => {
     }
   }
   return {
+    restart() { if (timer) { clearInterval(timer); timer = null; } bar = 0; beat = 0; refresh(); },
+    preview(key) { if (!init()) return; unlocked = true; if (ctx.state === "suspended") ctx.resume(); previewKey = key; Sound.restart();
+      clearTimeout(Sound.pt); Sound.pt = setTimeout(() => { previewKey = null; Sound.restart(); }, 9000); },
     unlock() { if (!init()) return; unlocked = true; if (ctx.state === "suspended") ctx.resume(); refresh(); },
     refresh,
     play(kind) {
@@ -1125,7 +1220,7 @@ async function fillSide() {
   const [champs, top, trend] = await Promise.all([call("weekly_champions"), call("daily_top"), call("trending")]);
   let ranks = null;
   try { const r = await db.from("ttt_stats").select("*").order("rating", { ascending: false }).limit(3); ranks = r.error ? null : r.data; } catch (e) {}
-  if (current !== "menu") return;
+  if (current !== "menu" && current !== "compete") return;
   put("champ", champs && champs.length
     ? `<div class="row" onclick="show('weekly')" style="cursor:pointer"><span>${who(champs[0])}</span><span>${Number(champs[0].points)} pts</span></div><small>Week of ${safe(champs[0].week_start)}. Can you beat them?</small>`
     : `<small style="margin:0">The first champion will be crowned when this week ends.</small>`);
@@ -1144,6 +1239,39 @@ async function fillSide() {
     ? ranks.map((r, i) => `<div class="row"><span>${i + 1}.</span><span>${who(r)}</span><span>${Number(r.rating)}</span></div>`).join("") + `<small onclick="show('tttrank')" style="cursor:pointer;text-decoration:underline">See the full ranking</small>`
     : `<small style="margin:0">No ranked games yet.</small>`);
 }
+function catalog(screen, title, top, TABS, tab, note, bottom = "") {
+  const rowHtml = it => {
+    let label = `Buy ${it.price}`, cls = "y", off = false, desc = it.desc || "";
+    if (it.type === "extra") desc = `${it.desc} You have ${it.count()}.`;
+    else if (isEquipped(it)) { label = "Equipped"; cls = ""; off = true; }
+    else if (owned(it)) { label = "Equip"; cls = "v"; }
+    else if (it.req) { label = "Locked"; cls = ""; off = true; desc = `Earn the "${ACHIEVEMENTS.find(a => a[0] === it.req)[1]}" achievement`; }
+    return `<div class="row ${it.req && !owned(it) ? "locked" : ""}"><span style="font-size:24px">${preview(it)}</span>
+      <span>${safe(it.name)}${desc ? `<br><small style="margin:0">${desc}</small>` : ""}</span>
+      <span>${it.type === "music" ? `<button data-play="${it.key}" class="g" style="font-size:14px;padding:8px 10px" aria-label="Preview ${safe(it.name)}">&#9654;</button>` : ""}<button data-id="${it.id}" class="${cls}" style="font-size:14px;padding:8px 10px"${off ? " disabled" : ""}>${label}</button></span></div>`;
+  };
+  panel(title, `${top}<div class="tabs">${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${v}</button>`).join("")}</div>
+    <div id="list">${ITEMS.filter(it => it.type === tab).map(rowHtml).join("")}</div><p id="msg"></p>${bottom}`);
+  if (note) say(note);
+  app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => screens[screen](b.dataset.t));
+  app.querySelectorAll("[data-play]").forEach(b => b.onclick = () => { Sound.preview(b.dataset.play); say("Playing a preview..."); });
+  app.querySelectorAll("[data-id]").forEach(b => b.onclick = () => {
+    const it = ITEMS.find(x => x.id === b.dataset.id);
+    if (!it) return;
+    if (it.type === "extra") {
+      if (it.count() >= it.max) return screens[screen](tab, `You can hold up to ${it.max}.`);
+      if (!spend(it.price)) return screens[screen](tab, "Not enough coins.");
+      it.give(); save(); return screens[screen](tab, `Bought ${it.name}!`);
+    }
+    if (!owned(it)) {
+      if (it.req) return;
+      if (!spend(it.price)) return screens[screen](tab, "Not enough coins.");
+      data.owned.push(it.id); save(); celebrate();
+      return screens[screen](tab, `Bought ${it.name}! ${equipItem(it)}`);
+    }
+    screens[screen](tab, equipItem(it));
+  });
+}
 const screens = {
 profile() {
   const p = data.profile;
@@ -1159,7 +1287,9 @@ profile() {
     <div class="row"><span>Best Brick Breaker score</span><span>${data.best.brick || 0}</span></div>
     <div class="row"><span>Best Whack-a-Mole score</span><span>${data.best.mole || 0}</span></div>
     <div class="row"><span>Best Reaction Rush time</span><span>${data.best.reaction || "-"} ms</span></div>
-    <div class="row"><span>Achievements</span><span>${data.ach.length}/${ACHIEVEMENTS.length}</span></div>`);
+    <div class="row"><span>Achievements</span><span>${data.ach.length}/${ACHIEVEMENTS.length}</span></div>
+    <button class="wide g" onclick="show('awards')">&#127942; View achievements and badges</button>
+    <button class="wide y" onclick="show('weekly')">&#127937; Weekly tournament</button>`);
   const buttons = [...app.querySelectorAll("[data-a]")];
   const mark = () => buttons.forEach(b => b.classList.toggle("on", Number(b.dataset.a) === avatar));
   buttons.forEach(b => b.onclick = () => { avatar = Number(b.dataset.a); mark(); });
@@ -1219,21 +1349,15 @@ menu() {
   app.innerHTML = `<h1 class="neon">LUCKY NUMBER<br><em>ARCADE</em></h1>
     <div class="marquee" aria-hidden="true"><span>${ticker}</span></div>
     ${events.map(e => `<div class="banner" style="--c:${e.color}"><b>${e.name}</b><br>${e.text}</div>`).join("")}
-    <div class="inline-side">${sideLeft()}${sideRight()}</div>
     <div class="label">GAME OF THE DAY</div>
     <div class="games one"><button class="gcard" style="--c:${fk.c}" onclick="show('${fid}')"><div class="stage"><div class="logo">${fk.logo}</div><div class="anim">${fk.anim}</div></div>
       <div class="gname">${fk.name} &middot; ${claimed ? "bonus claimed &#10004;" : `first win today: +${FEATURED_BONUS} coins`}</div></button></div>
     ${recent.length ? `<div class="label">CONTINUE PLAYING</div><div class="chips">${recent.map(id => `<button class="chip" style="--c:${CARDS[id].c}" onclick="show('${id}')">${CARDS[id].logo} ${CARDS[id].name}</button>`).join("")}</div>` : ""}
     <p><small>Today's lucky number: <span style="color:#ffc928">${lucky()}</span> &middot; End Snake with this score for +30</small></p>
-    <div><button class="v" onclick="show('profile')">${data.profile ? AVATARS[data.profile.avatar] + " " + safe(data.profile.name) : "Create Profile"}</button>
-    <button class="y" onclick="show('board')">Leaderboard</button>
-    <button class="p" onclick="show('tttrank')">&#127942; Online Rank</button>
-    <button class="v" onclick="show('weekly')">&#127937; Weekly Tournament</button>
-    <button class="g" onclick="show('awards')">Achievements ${data.ach.length}/${ACHIEVEMENTS.length}</button>
-    <button class="o" onclick="show('shop')">&#128717; Shop</button>
-    <button class="y" onclick="show('settings')">&#9881;&#65039; Settings</button></div>${titleLine()}
+    ${data.profile ? "" : `<button class="wide v" onclick="show('profile')">&#128100; Create your profile to join the leaderboards</button>`}${titleLine()}
     ${dailyCard()}
-    ${gameGrid(wins)}
+    <div class="inline-side">${sideLeft()}${sideRight()}</div>
+    <button class="wide g" onclick="show('games')">&#127918; Browse all games</button>
     <a class="btn wide o" href="${DOWNLOAD}">Download for Windows</a>
     <small>The Windows app is unsigned, so Windows may show a warning. Web and app progress are saved separately.</small>`;
   $("sideL").innerHTML = sideLeft(); $("sideR").innerHTML = sideRight();
@@ -1340,47 +1464,26 @@ snake() {
 },
 
 shop(tab = "avatar", note = "") {
-  const TABS = { avatar: "Avatars", theme: "Themes", title: "Titles", snake: "Snake", marks: "Marks", fx: "Effects", extra: "Extras" };
-  const rowHtml = it => {
-    let label = `Buy ${it.price}`, cls = "y", off = false, desc = it.desc || "";
-    if (it.type === "extra") desc = `${it.desc} You have ${it.count()}.`;
-    else if (isEquipped(it)) { label = "Equipped"; cls = ""; off = true; }
-    else if (owned(it)) { label = "Equip"; cls = "v"; }
-    else if (it.req) { label = "Locked"; cls = ""; off = true; desc = `Earn the "${ACHIEVEMENTS.find(a => a[0] === it.req)[1]}" achievement`; }
-    return `<div class="row ${it.req && !owned(it) ? "locked" : ""}"><span style="font-size:24px">${preview(it)}</span>
-      <span>${safe(it.name)}${desc ? `<br><small style="margin:0">${desc}</small>` : ""}</span>
-      <span><button data-id="${it.id}" class="${cls}" style="font-size:14px;padding:8px 10px"${off ? " disabled" : ""}>${label}</button></span></div>`;
-  };
-  panel("Shop", `<p>Spend coins on looks and extras. Nothing here changes your scores.</p>
-    <button class="wide v" id="box">&#127873; Mystery box (${BOX_PRICE} coins)<small>A random item you don't own yet</small></button>
-    <div class="tabs">${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${v}</button>`).join("")}</div>
-    <div id="list">${ITEMS.filter(it => it.type === tab).map(rowHtml).join("")}</div><p id="msg"></p>`);
-  if (note) say(note);
-  app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => screens.shop(b.dataset.t));
+  const TABS = { avatar: "Avatars", title: "Titles", snake: "Snake", marks: "Marks", fx: "Effects", extra: "Extras" };
+  catalog("shop", "Shop", `<p>Spend coins on looks and extras. Nothing here changes your scores.</p>
+    <button class="wide v" id="box">&#127873; Mystery box (${BOX_PRICE} coins)<small>A random item you don't own yet</small></button>`, TABS, tab, note);
   $("box").onclick = () => {
     const pool = ITEMS.filter(it => it.type !== "extra" && !it.free && !it.req && !owned(it));
     if (!pool.length) return screens.shop(tab, "You already own every item!");
     if (!spend(BOX_PRICE)) return screens.shop(tab, "Not enough coins.");
     const it = pool[rand(0, pool.length - 1)];
     data.owned.push(it.id); save(); celebrate();
-    screens.shop(it.type, `Mystery box: you got ${it.name}! ${equipItem(it)}`);
+    const msg = `Mystery box: you got ${it.name}! ${equipItem(it)}`;
+    if (["theme", "bg", "music"].includes(it.type)) screens.customize(it.type, msg); else screens.shop(it.type, msg);
   };
-  app.querySelectorAll("[data-id]").forEach(b => b.onclick = () => {
-    const it = ITEMS.find(x => x.id === b.dataset.id);
-    if (!it) return;
-    if (it.type === "extra") {
-      if (it.count() >= it.max) return screens.shop(tab, `You can hold up to ${it.max}.`);
-      if (!spend(it.price)) return screens.shop(tab, "Not enough coins.");
-      it.give(); save(); return screens.shop(tab, `Bought ${it.name}!`);
-    }
-    if (!owned(it)) {
-      if (it.req) return;
-      if (!spend(it.price)) return screens.shop(tab, "Not enough coins.");
-      data.owned.push(it.id); save(); celebrate();
-      return screens.shop(tab, `Bought ${it.name}! ${equipItem(it)}`);
-    }
-    screens.shop(tab, equipItem(it));
-  });
+},
+
+customize(tab = "theme", note = "") {
+  const TABS = { theme: "Themes", bg: "Backgrounds", music: "Music" };
+  catalog("customize", "Customize", `<p>Make the arcade yours. Tap &#9654; to listen to a track before you buy it.</p>
+    <div class="row"><span>Light / dark</span><span style="margin-left:auto"><button id="lm" class="v" style="font-size:14px;padding:8px 10px">${settingsNow().mode === "light" ? "Light" : "Dark"}</button></span></div>`, TABS, tab, note,
+    `<button class="wide" onclick="show('settings')">&#9881;&#65039; Sound, volume and accessibility settings</button>`);
+  $("lm").onclick = () => { const o = settingsNow(); o.mode = o.mode === "light" ? "dark" : "light"; save(); applyTheme(); screens.customize(tab); };
 },
 
 ttt() {
@@ -1409,6 +1512,24 @@ tttroom() {
     if (!new RegExp(`^[${ROOM_CHARS}]{4}$`).test(code)) return say("Enter the 4-character code (it has no O, I, L, 0 or 1).");
     playTTT({ mode: "room", role: "O", code });
   };
+},
+
+games(cat = "all") {
+  const CATS = { all: "All", puzzle: "Puzzle", action: "Action", strategy: "Strategy", story: "Story" };
+  const wins = ["guess", "snake", "ttt"].filter(g => data.wins.includes(g)).length;
+  panel("Games", `<div class="tabs cats">${Object.entries(CATS).map(([k, v]) => `<button data-c="${k}" class="${k === cat ? "on" : ""}">${v}</button>`).join("")}</div>
+    ${gameGrid(wins, cat)}<small>Hover or focus a card to see the game in action.</small>`);
+  app.querySelectorAll("[data-c]").forEach(b => b.onclick = () => screens.games(b.dataset.c));
+},
+
+compete() {
+  const w = wk(), left = (weekId() + 7) * 864e5 - Date.now(), days = Math.floor(left / 864e5), hours = Math.floor(left % 864e5 / 36e5);
+  panel("Compete", `<button class="hub y" onclick="show('weekly')">&#127937; Weekly Tournament<small>Ends in ${days}d ${hours}h &middot; your points ${weekPoints()} &middot; challenges ${w.done.length}/3</small></button>
+    <button class="hub g" onclick="show('board')">&#127758; Global Leaderboard<small>Points and best scores of every game</small></button>
+    <button class="hub p" onclick="show('tttranked')">&#9876;&#65039; Ranked Tic-Tac-Toe<small>Play real players online and climb the rating</small></button>
+    <button class="hub v" onclick="show('tttrank')">&#127941; Online Tic-Tac-Toe Ranking<small>See who is on top</small></button>
+    <div class="inline-side" style="display:block">${sideLeft()}${sideRight()}</div>`);
+  fillSide();
 },
 
 settings() {
@@ -1988,25 +2109,18 @@ document.addEventListener("keydown", e => {
   if ((e.key === "m" || e.key === "M") && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { toggleMusic(); return; }
   if (keys && (e.key === " " || e.key.startsWith("Arrow") || "wasdWASD".includes(e.key))) { e.preventDefault(); keys(e.key); }
 });
-"3 7 9 5 1 8 2 4 6 7".split(" ").forEach((n, i) => {
-  const s = document.createElement("span");
-  s.textContent = n; s.style.left = (i * 10 + 3) + "%";
-  s.style.color = ["#ffc928","#42e66c","#4db4ff","#ff5ca8"][i % 4];
-  s.style.animationDuration = (12 + i % 5 * 3) + "s"; s.style.animationDelay = -i * 2.3 + "s";
-  $("sky").appendChild(s);
-});
 data.points = data.points || 0; data.best = data.best || {};
 data.best.brick = data.best.brick || 0; data.best.mole = data.best.mole || 0;
 data.best.reaction = data.best.reaction || 0;
 data.ach = data.ach || [];
 data.owned = data.owned || []; data.hints = data.hints || 0; data.freezes = data.freezes || 0;
 data.streak = data.streak || { last: "", count: 0 };
-data.equip = Object.assign({ theme: "default", snake: "classic", marks: "classic", fx: "none", title: "none" }, data.equip || {});
+data.equip = Object.assign({ theme: "default", snake: "classic", marks: "classic", fx: "none", title: "none", bg: "numbers", music: "lullaby" }, data.equip || {});
 // credit wins earned before achievements existed
 if (data.wins.length) unlock("first_win");
 if (data.wins.includes("ttt")) unlock("tactician");
 if (data.wins.includes("boss")) unlock("boss");
-applyTheme(); save(); Sound.hook(); show("menu");
+buildNav(); buildSky(equippedItem("bg").key); applyTheme(); save(); Sound.hook(); show("menu");
 // inline onclick="show(...)" buttons are the only thing the page needs from outside
 window.show = show;
 })();
