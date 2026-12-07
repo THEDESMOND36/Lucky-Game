@@ -150,6 +150,31 @@ html.reduce #sky, html.reduce .fx { display: none; }
 .icon { padding: 8px 12px; margin: 5px 3px; font-size: 20px; }
 .icon.off { filter: grayscale(1); opacity: .6; }
 header .mid { display: flex; align-items: center; }
+
+/* ---------- neon arcade home page ---------- */
+.neon { font-size: clamp(30px, 8.5vw, 54px); line-height: 1.05; margin: 10px 0 6px; color: #fff; letter-spacing: 2px;
+  text-shadow: 0 0 4px #fff, 0 0 12px #ff2fd6, 0 0 26px #ff2fd6, 0 0 52px #ff2fd6; animation: flick 6s infinite; }
+.neon em { font-style: normal; color: #e8fdff; text-shadow: 0 0 4px #fff, 0 0 12px #19e6ff, 0 0 26px #19e6ff, 0 0 52px #19e6ff; }
+@keyframes flick { 0%, 18%, 22%, 62%, 64%, 100% { opacity: 1; } 20%, 63% { opacity: .55; } }
+.marquee { overflow: hidden; white-space: nowrap; margin: 8px 0 12px; padding: 6px 0; border: 2px solid #19e6ff; border-radius: 8px;
+  box-shadow: 0 0 10px #19e6ff, inset 0 0 10px rgba(25,230,255,.35); color: #19e6ff; font-size: 15px; }
+.marquee span { display: inline-block; animation: scroll 30s linear infinite; }
+@keyframes scroll { from { transform: translateX(100vw); } to { transform: translateX(-100%); } }
+.banner { margin: 8px 0; padding: 10px 12px; border: 2px solid var(--c, #ff2fd6); border-radius: 10px; color: #fff; font-size: 15px; text-align: left;
+  background: rgba(0,0,0,.28); box-shadow: 0 0 12px var(--c, #ff2fd6), inset 0 0 12px rgba(255,255,255,.06); }
+.banner b { color: var(--c, #ff2fd6); text-shadow: 0 0 8px var(--c, #ff2fd6); }
+.label { margin: 14px 0 4px; color: #19e6ff; font-size: 14px; letter-spacing: 3px; text-shadow: 0 0 8px #19e6ff; }
+.games.one { grid-template-columns: 1fr; margin: 6px 0; }
+.games.one .stage { height: 120px; }
+.games.one .gcard { box-shadow: 0 0 16px var(--c); }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; }
+.chip { font-size: 15px; padding: 8px 12px; background: #140f38; color: var(--c); border: 2px solid var(--c); box-shadow: 0 0 8px var(--c); }
+html.light .neon { color: #7a1fa2; text-shadow: 0 0 8px #ff9ae8; }
+html.light .neon em { color: #00778a; text-shadow: 0 0 8px #8ef0ff; }
+html.light .marquee { color: #00778a; background: #fff; box-shadow: none; }
+html.light .banner { color: #1b1440; background: #fff; }
+html.light .label { color: #00778a; text-shadow: none; }
+html.light .chip { background: #fff; }
 </style>
 </head>
 <body>
@@ -174,6 +199,11 @@ function save() {
 }
 function win(game, reward) {
   if (!data.wins.includes(game)) data.wins.push(game);
+  const mult = eventMult();
+  if (mult > 1) { reward = Math.round(reward * mult); notify(`Event bonus: x${mult} coins`); }
+  if (game === featuredId() && data.featuredDay !== dayNumber()) {
+    data.featuredDay = dayNumber(); reward += FEATURED_BONUS; notify(`Game of the day bonus: +${FEATURED_BONUS} coins`);
+  }
   data.coins += reward; data.points += reward; save(); celebrate();
   unlock("first_win");
   weekEvent("wins"); weekEvent(game);
@@ -439,7 +469,7 @@ async function loadBoard(tab) {
 }
 
 function show(name) {
-  wk();
+  wk(); rememberGame(name);
   clearTimeout(timer); keys = null; current = name;
   if (cleanup) { const c = cleanup; cleanup = null; c(); }
   screens[name]();
@@ -484,6 +514,28 @@ function gameGrid(wins) {
   const boss = bossOpen() ? card("boss")
     : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage"><div class="logo">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
   return `<div class="games">${["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction"].map(id => card(id)).join("")}${boss}</div>`;
+}
+
+// ---------- home page: featured game, events, recently played ----------
+const FEATURED_POOL = ["guess", "snake", "ttt", "memory", "breaker", "whack"];
+const FEATURED_BONUS = 25;
+const dayNumber = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+const featuredId = () => FEATURED_POOL[dayNumber() % FEATURED_POOL.length];
+// To add an event, add a line with from/to dates (YYYY-MM-DD, your local time). mult multiplies the coins from wins.
+const EVENTS = [
+  { name: "Double Coins Weekend", text: "Every win pays double on Saturday and Sunday!", color: "#ff2fd6", mult: 2, test: d => d.getDay() === 0 || d.getDay() === 6 },
+  { name: "Winter Lights", text: "Holiday week: every win pays 1.5x coins.", color: "#19e6ff", mult: 1.5, from: "2026-12-24", to: "2026-12-31" }
+];
+function activeEvents() {
+  const d = new Date(), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return EVENTS.filter(e => e.test ? e.test(d) : iso >= e.from && iso <= e.to);
+}
+const eventMult = () => activeEvents().reduce((m, e) => Math.max(m, e.mult || 1), 1);
+const familyOf = name => ["tttmode", "tttroom", "tttplay", "tttsearch", "tttranked"].includes(name) ? "ttt" : name;
+function rememberGame(name) {
+  const id = familyOf(name);
+  if (!CARDS[id] || id === "boss" && !bossOpen()) return;
+  data.recent = [id, ...(data.recent || []).filter(x => x !== id)].slice(0, 4);
 }
 
 // ---------- shop and cosmetics (nothing here can change a score) ----------
@@ -985,6 +1037,15 @@ function toggleMusic() {
   if (current === "settings") screens.settings(); else notify(o.music ? "Music on" : "Music off");
 }
 
+async function showChampion() {
+  const db = database(); if (!db) return;
+  try {
+    const { data: rows, error } = await db.rpc("weekly_champions");
+    if (error || !rows || !rows.length || current !== "menu" || !$("champ")) return;
+    const c = rows[0];
+    $("champ").innerHTML = `<div class="banner" style="--c:#ffc928" onclick="show('weekly')" role="button" tabindex="0"><b>&#128081; Weekly Champion</b><br>${AVATARS[c.avatar] || ""} ${safe(c.name)} won the week of ${safe(c.week_start)} with ${Number(c.points)} points. Can you beat them?</div>`;
+  } catch (e) {}
+}
 const screens = {
 profile() {
   const p = data.profile;
@@ -1052,8 +1113,20 @@ awards() {
 
 menu() {
   const wins = ["guess", "snake", "ttt"].filter(g => data.wins.includes(g)).length;
-  app.innerHTML = `<h1>Lucky Number<br>Arcade</h1>
-    <p>Today's lucky number: <span style="color:#ffc928">${lucky()}</span><br><small>End Snake with this score for +30</small></p>
+  const fid = featuredId(), fk = CARDS[fid], claimed = data.featuredDay === dayNumber();
+  const events = activeEvents();
+  const ticker = [`\u2605 GAME OF THE DAY: ${fk.name.toUpperCase()}`, `\u2605 LUCKY NUMBER ${lucky()}`,
+    ...events.map(e => `\u2605 ${e.name.toUpperCase()}`), "\u2605 NEW WEEKLY TOURNAMENT EVERY MONDAY"].join("   ");
+  const recent = (data.recent || []).filter(id => CARDS[id]);
+  app.innerHTML = `<h1 class="neon">LUCKY NUMBER<br><em>ARCADE</em></h1>
+    <div class="marquee" aria-hidden="true"><span>${ticker}</span></div>
+    ${events.map(e => `<div class="banner" style="--c:${e.color}"><b>${e.name}</b><br>${e.text}</div>`).join("")}
+    <div id="champ"></div>
+    <div class="label">GAME OF THE DAY</div>
+    <div class="games one"><button class="gcard" style="--c:${fk.c}" onclick="show('${fid}')"><div class="stage"><div class="logo">${fk.logo}</div><div class="anim">${fk.anim}</div></div>
+      <div class="gname">${fk.name} &middot; ${claimed ? "bonus claimed &#10004;" : `first win today: +${FEATURED_BONUS} coins`}</div></button></div>
+    ${recent.length ? `<div class="label">CONTINUE PLAYING</div><div class="chips">${recent.map(id => `<button class="chip" style="--c:${CARDS[id].c}" onclick="show('${id}')">${CARDS[id].logo} ${CARDS[id].name}</button>`).join("")}</div>` : ""}
+    <p><small>Today's lucky number: <span style="color:#ffc928">${lucky()}</span> &middot; End Snake with this score for +30</small></p>
     <div><button class="v" onclick="show('profile')">${data.profile ? AVATARS[data.profile.avatar] + " " + safe(data.profile.name) : "Create Profile"}</button>
     <button class="y" onclick="show('board')">Leaderboard</button>
     <button class="p" onclick="show('tttrank')">&#127942; Online Rank</button>
@@ -1065,6 +1138,7 @@ menu() {
     ${gameGrid(wins)}
     <a class="btn wide o" href="${DOWNLOAD}">Download for Windows</a>
     <small>The Windows app is unsigned, so Windows may show a warning. Web and app progress are saved separately.</small>`;
+  showChampion();
 },
 
 guess() {
