@@ -804,6 +804,22 @@ function tttGame(cfg) {
   };
 }
 
+async function loadTttRank(boxId, limit = 20) {
+  const box = $(boxId); if (!box) return;
+  const db = database();
+  if (!db) { box.textContent = "The online ranking is not connected yet."; return; }
+  box.textContent = "Loading...";
+  try {
+    const me = await userId(false);
+    const { data: rows, error } = await db.from("ttt_stats").select("*").order("rating", { ascending: false }).limit(limit);
+    if (error) throw error;
+    if (!$(boxId)) return;
+    box.innerHTML = rows.length ? rows.map((r, i) => `<div class="row${r.id === me ? " me" : ""}">
+      <span>${i + 1}.</span><span>${AVATARS[r.avatar] || ""} ${safe(r.name)}</span><span>${Number(r.rating)} (${Number(r.wins)}W ${Number(r.losses)}L)</span></div>`).join("")
+      : "No ranked games yet. Be the first!";
+  } catch (e) { if ($(boxId)) $(boxId).textContent = "The ranking could not be loaded."; }
+}
+
 const screens = {
 profile() {
   const p = data.profile;
@@ -837,7 +853,8 @@ board(tab = "points") {
   panel("Global Leaderboard", `<div class="tabs">${Object.entries(BOARDS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${v[0]}</button>`).join("")}</div>
     <div id="list" data-tab="${tab}"></div><p id="msg"></p>
     ${database() ? `<button class="${joined ? "p" : "g"}" id="join">${joined ? "Leave leaderboard" : "Join leaderboard"}</button>
-    <small>Joining shows your nickname, avatar and scores to everyone.</small>` : ""}`);
+    <small>Joining shows your nickname, avatar and scores to everyone.</small>` : ""}
+    <button class="y" onclick="show('tttrank')">&#127942; Online Tic-Tac-Toe ranking</button>`);
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => screens.board(b.dataset.t));
   if ($("join")) $("join").onclick = async () => {
     if (!data.profile) return show("profile");
@@ -874,6 +891,7 @@ menu() {
     <p>Today's lucky number: <span style="color:#ffc928">${lucky()}</span><br><small>End Snake with this score for +30</small></p>
     <div><button class="v" onclick="show('profile')">${data.profile ? AVATARS[data.profile.avatar] + " " + safe(data.profile.name) : "Create Profile"}</button>
     <button class="y" onclick="show('board')">Leaderboard</button>
+    <button class="p" onclick="show('tttrank')">&#127942; Online Rank</button>
     <button class="g" onclick="show('awards')">Achievements ${data.ach.length}/${ACHIEVEMENTS.length}</button>
     <button class="o" onclick="show('shop')">&#128717; Shop</button></div>${titleLine()}
     ${dailyCard()}
@@ -1032,6 +1050,7 @@ ttt() {
     <button class="wide y" data-m="local">&#128107; Pass &amp; Play<small>Two players, one device</small></button>
     <button class="wide v" data-m="room"${online ? "" : " disabled"}>&#128279; Friend on another device<small>Share a 4-letter room code</small></button>
     <button class="wide p" data-m="online"${online ? "" : " disabled"}>&#127760; Ranked online match<small>Play real players and climb the online ranking</small></button>
+    <button class="wide y" onclick="show('tttrank')">&#127942; Online ranking</button>
     ${online ? "" : "<small>The online modes need the leaderboard connection, which isn't set up here.</small>"}`);
   app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
     const m = b.dataset.m;
@@ -1050,6 +1069,12 @@ tttroom() {
     if (!new RegExp(`^[${ROOM_CHARS}]{4}$`).test(code)) return say("Enter the 4-character code (it has no O, I, L, 0 or 1).");
     playTTT({ mode: "room", role: "O", code });
   };
+},
+
+tttrank() {
+  panel("Online Tic-Tac-Toe Ranking", `<p>Rating from ranked online matches. Win +20, loss -10.</p><div id="rank"></div>
+    <button class="g" onclick="show('tttranked')">Play ranked</button> <button onclick="show('ttt')">Back</button>`);
+  loadTttRank("rank");
 },
 
 tttranked() {
