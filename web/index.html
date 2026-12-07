@@ -518,7 +518,7 @@ function preview(it) {
 
 // ---------- Vanishing Tic-Tac-Toe: game modes and online play ----------
 const ROOM_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // no look-alike characters
-const TURN_SECONDS = 30, SEARCH_SECONDS = 10, ONLINE_WINS_PER_DAY = 5;
+const RANKED_TURN_SECONDS = 45, TURN_SECONDS = 30, SEARCH_SECONDS = 10, ONLINE_WINS_PER_DAY = 5;
 const roomCode = () => Array.from({ length: 4 }, () => ROOM_CHARS[rand(0, ROOM_CHARS.length - 1)]).join("");
 const newId = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
 const myName = () => data.profile ? data.profile.name : "Player";
@@ -1031,11 +1031,11 @@ ttt() {
     <button class="wide g" data-m="ai">&#129302; vs Computer<small>Earns coins and counts for challenges</small></button>
     <button class="wide y" data-m="local">&#128107; Pass &amp; Play<small>Two players, one device</small></button>
     <button class="wide v" data-m="room"${online ? "" : " disabled"}>&#128279; Friend on another device<small>Share a 4-letter room code</small></button>
-    <button class="wide p" data-m="online"${online ? "" : " disabled"}>&#127760; Online match<small>Matched with a player, or the computer after ${SEARCH_SECONDS} seconds</small></button>
+    <button class="wide p" data-m="online"${online ? "" : " disabled"}>&#127760; Ranked online match<small>Play real players and climb the online ranking</small></button>
     ${online ? "" : "<small>The online modes need the leaderboard connection, which isn't set up here.</small>"}`);
   app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
     const m = b.dataset.m;
-    if (m === "room") show("tttroom"); else if (m === "online") show("tttsearch"); else playTTT({ mode: m });
+    if (m === "room") show("tttroom"); else if (m === "online") show("tttranked"); else playTTT({ mode: m });
   });
 },
 
@@ -1049,6 +1049,134 @@ tttroom() {
     const code = $("code").value.trim().toUpperCase();
     if (!new RegExp(`^[${ROOM_CHARS}]{4}$`).test(code)) return say("Enter the 4-character code (it has no O, I, L, 0 or 1).");
     playTTT({ mode: "room", role: "O", code });
+  };
+},
+
+tttranked() {
+  const db = database();
+  panel("Ranked Online", `<p id="who"></p><p id="msg"></p>
+    <div class="grid" id="rgrid" style="display:none;grid-template-columns:repeat(3,1fr);max-width:300px">${"<button></button>".repeat(9)}</div>
+    <button class="g" id="find">Find opponent</button>
+    <button class="o" id="rleave" style="display:none">Leave match</button>
+    <button onclick="show('ttt')">Back</button>
+    <small>Win +20 rating, loss -10. Only 3 marks each; the faded one vanishes next. ${RANKED_TURN_SECONDS} seconds per move. Ranking is separate from the main leaderboard.</small>
+    <h3>Online ranking</h3><div id="rank"></div>`);
+  const cells = [...app.querySelectorAll("#rgrid button")];
+  let g = null, uid = null, poll = null, busy = false, dead = false, waitStart = 0, seenCount = -1, seenAt = 0, askTicks = 0, paid = false;
+
+  async function loadRank() {
+    const box = $("rank"); if (!box || !db) return;
+    try {
+      const me = await userId(false);
+      const { data: rows, error } = await db.from("ttt_stats").select("*").order("rating", { ascending: false }).limit(10);
+      if (error) throw error;
+      if (!$("rank")) return;
+      box.innerHTML = rows.length ? rows.map((r, i) => `<div class="row${r.id === me ? " me" : ""}">
+        <span>${i + 1}.</span><span>${AVATARS[r.avatar] || ""} ${safe(r.name)}</span><span>${Number(r.rating)} (${Number(r.wins)}W ${Number(r.losses)}L)</span></div>`).join("")
+        : "No ranked games yet. Be the first!";
+    } catch (e) { if ($("rank")) $("rank").textContent = "The ranking could not be loaded."; }
+  }
+  const mark = () => g && g.x_id === uid ? "X" : "O";
+  const stop = () => { clearInterval(poll); poll = null; };
+  function render() {
+    if (dead || !g) return;
+    const me = mark(), foe = me === "X" ? "O" : "X";
+    const name = me === "X" ? g.o_name : g.x_name, av = me === "X" ? g.o_avatar : g.x_avatar;
+    if (g.status === "waiting") {
+      $("who").textContent = ""; $("rgrid").style.display = "none";
+      say(`Looking for an opponent... ${Math.max(0, 60 - Math.floor((Date.now() - waitStart) / 1000))}s`);
+      return;
+    }
+    if (g.status === "abandoned") { stop(); $("rleave").style.display = "none"; $("find").disabled = false; $("find").textContent = "Find opponent"; say("The match was cancelled."); return; }
+    $("rgrid").style.display = ""; $("rleave").style.display = g.status === "playing" ? "" : "none";
+    $("who").innerHTML = `You (${mk(me)}) vs ${AVATARS[av] || ""} ${safe(name || "Opponent")} (${mk(foe)})`;
+    if (g.move_count !== seenCount) { seenCount = g.move_count; seenAt = Date.now(); }
+    cells.forEach((c, i) => {
+      const m = g.x_moves.includes(i) ? "X" : g.o_moves.includes(i) ? "O" : "";
+      c.textContent = m ? mk(m) : "";
+      c.style.color = m === "X" ? "#ff5ca8" : "#4db4ff";
+      const list = m === "X" ? g.x_moves : g.o_moves;
+      c.style.opacity = g.status === "playing" && m === g.turn && list.length === 3 && list[0] === i ? .4 : 1;
+    });
+    if (g.status === "playing") {
+      const secs = Math.max(0, RANKED_TURN_SECONDS - Math.floor((Date.now() - seenAt) / 1000));
+      say(g.turn === me ? `Your turn (${mk(me)}) - ${secs}s` : `${safe(name)}'s turn (${mk(g.turn)}) - ${secs}s`);
+      return;
+    }
+    // finished
+    stop(); $("find").disabled = false; $("find").textContent = "Play again";
+    const won = g.winner === me;
+    let text = g.winner === "draw" ? "It's a draw." : won ? "You win!" : "You lose.";
+    if (g.reason === "left") text = won ? "Your opponent left. You win!" : "You left the match. You lose.";
+    if (g.reason === "timeout") text = won ? "Your opponent ran out of time. You win!" : "You ran out of time. You lose.";
+    if (g.winner === "draw") text += " No rating change.";
+    else text += g.rated ? (won ? " +20 rating" : " -10 rating") : " (Not rated: you've played this player many times today.)";
+    if (won && g.rated && g.move_count >= 6 && !paid && onlineReward()) { paid = true; win("tttonline", 15); text += " +15 coins"; }
+    if (won) { celebrate(); offerShare("I beat a player online at Vanishing Tic-Tac-Toe on Lucky Number Arcade! Can you?"); }
+    say(text); loadRank();
+  }
+  async function step() {
+    if (busy || dead || !g) return;
+    busy = true;
+    try {
+      if (g.status === "waiting") {
+        if (Date.now() - waitStart > 60000) { await leave("No one was found. Try again in a moment."); return; }
+        const r = await db.rpc("ttt_find_game", { p_name: myName(), p_avatar: myAvatar() });
+        if (!r.error && r.data) g = r.data;
+      } else if (g.status === "playing") {
+        const r = await db.from("ttt_games").select("*").eq("id", g.id).single();
+        if (!r.error && r.data) g = r.data;
+        if (g.status === "playing" && g.turn !== mark() && ++askTicks % 4 === 0) {
+          const c = await db.rpc("ttt_claim_timeout", { p_game: g.id });
+          if (!c.error && c.data) g = c.data;
+        }
+      }
+      render();
+    } catch (e) {} finally { busy = false; }
+  }
+  async function leave(note) {
+    stop();
+    try { const r = await db.rpc("ttt_leave", { p_game: g.id }); if (!r.error && r.data) g = r.data; } catch (e) {}
+    if (dead) return;
+    if (g.status === "finished") return render();
+    $("rgrid").style.display = "none"; $("rleave").style.display = "none"; $("who").textContent = "";
+    $("find").disabled = false; $("find").textContent = "Find opponent"; say(note || "You left the match.");
+    g = null;
+  }
+  async function find() {
+    $("find").disabled = true; $("rleave").style.display = ""; say("Looking for an opponent...");
+    seenCount = -1; paid = false; askTicks = 0;
+    try {
+      uid = await userId(true);
+      const r = await db.rpc("ttt_find_game", { p_name: myName(), p_avatar: myAvatar() });
+      if (r.error) throw r.error;
+      g = r.data; waitStart = Date.now(); render();
+      stop(); poll = setInterval(step, 1200);
+    } catch (e) {
+      say("Couldn't start a match: " + (e.message || "unknown error")); $("find").disabled = false; $("rleave").style.display = "none";
+    }
+  }
+  cells.forEach((c, i) => c.onclick = async () => {
+    if (busy || !g || g.status !== "playing" || g.turn !== mark() || g.x_moves.includes(i) || g.o_moves.includes(i)) return;
+    busy = true;
+    try {
+      const r = await db.rpc("ttt_move", { p_game: g.id, p_cell: i });
+      if (r.error) throw r.error;
+      g = r.data; render();
+    } catch (e) { say(e.message || "That move was not accepted."); } finally { busy = false; }
+  });
+  $("rleave").onclick = () => leave();
+  loadRank();
+  if (!db) { say("Online play isn't connected yet."); $("find").disabled = true; return; }
+  if (!data.profile) {
+    say("Create a profile first, so your opponent can see your name.");
+    $("find").textContent = "Create profile"; $("find").onclick = () => show("profile"); return;
+  }
+  $("find").onclick = find;
+  say("Ready? Find an opponent to play for rating.");
+  cleanup = () => {
+    dead = true; stop();
+    if (g && (g.status === "waiting" || g.status === "playing")) db.rpc("ttt_leave", { p_game: g.id }).then(() => {}, () => {});
   };
 },
 
