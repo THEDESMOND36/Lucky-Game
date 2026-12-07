@@ -207,6 +207,20 @@ html.light .side-card { color: #1b1440; }
 .t48 b { display: flex; align-items: center; justify-content: center; border-radius: 5px; font-size: 20px; background: #ffc928; color: #0b0826; animation: slide48 2.4s ease-in-out infinite; }
 .t48 b:nth-child(2) { background: #ffa447; animation-delay: .3s; } .t48 b:nth-child(3) { background: #4db4ff; animation-delay: .6s; } .t48 b:nth-child(4) { background: #ff5ca8; animation-delay: .9s; }
 @keyframes slide48 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(6px, 4px) scale(1.06); } }
+
+/* ---------- Number Quest ---------- */
+.qbar { padding: 8px; margin-bottom: 8px; border-radius: 8px; background: rgba(0,0,0,.28); font-size: 16px; }
+.qmon { font-size: 66px; line-height: 1.1; margin: 4px 0; animation: bob 1.6s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(-6px) rotate(3deg); } }
+.qline { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: #2c2466; text-align: left; font-size: 15px; }
+html.light .qline, html.light .qbar { background: #ece8ff; color: #1b1440; }
+.qmap div { text-align: left; padding: 6px 10px; margin: 4px 0; border-radius: 8px; background: #2c2466; font-size: 15px; }
+html.light .qmap div { background: #ece8ff; }
+.qmap .now { outline: 3px solid var(--accent); }
+.qst { position: absolute; left: 50%; top: 50%; width: 90px; height: 70px; margin: -35px 0 0 -45px; font-size: 40px; }
+.qst b { position: absolute; left: 10px; top: 6px; transform-origin: 80% 90%; animation: swing 1s ease-in-out infinite alternate; }
+.qst i { position: absolute; right: 4px; top: 10px; font-style: normal; font-size: 34px; color: #ffc928; animation: pop48 1s ease-in-out infinite alternate; }
+@keyframes swing { from { transform: rotate(-35deg); } to { transform: rotate(30deg); } }
 </style>
 </head>
 <body>
@@ -424,7 +438,8 @@ const ACHIEVEMENTS = [
   ["elephant", "Great Memory", "Clear Memory Match in 12 moves"],
   ["boss", "Boss Slayer", "Defeat the Number Boss"],
   ["daily", "Daily Hero", "Finish all 3 daily challenges in a day"],
-  ["star", "Arcade Star", "Earn 500 arcade points"]
+  ["star", "Arcade Star", "Earn 500 arcade points"],
+  ["quest", "Hero of Numeria", "Finish Number Quest, chapter 1"]
 ];
 function unlock(id) {
   if (data.ach.includes(id)) return;
@@ -560,6 +575,8 @@ const CARDS = {
     anim: `<div class="rc"><b class="rw">WAIT</b><b class="rt">TAP!</b></div>` },
   "2048": { c: "#ffa447", name: "2048", logo: "\u{1F522}",
     anim: `<div class="t48"><b>2</b><b>4</b><b>8</b><b>16</b></div>` },
+  quest: { c: "#ff7ad9", name: "Number Quest", logo: "\u2694\uFE0F",
+    anim: `<div class="qst"><b>\u2694\uFE0F</b><i>7</i></div>` },
   boss: { c: "#ff5c5c", name: "Number Boss", logo: "\u{1F479}", anim: `<div class="eyes"><i></i><i></i></div>` }
 };
 function gameGrid(wins) {
@@ -569,7 +586,7 @@ function gameGrid(wins) {
   };
   const boss = bossOpen() ? card("boss")
     : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage"><div class="logo">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
-  return `<div class="games">${["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048"].map(id => card(id)).join("")}${boss}</div>`;
+  return `<div class="games">${["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "quest"].map(id => card(id)).join("")}${boss}</div>`;
 }
 
 // ---------- home page: featured game, events, recently played ----------
@@ -1775,6 +1792,155 @@ breaker() {
   $("m4").onclick = () => { tttCfgHard48.on = false; show("2048"); };
   $("m5").onclick = () => { tttCfgHard48.on = true; show("2048"); };
   init();
+},
+
+quest() {
+  const NODES = [
+    { name: "Gate of Digitville", kind: "battle", intro: [
+        "Welcome to Numeria, land of numbers! Until yesterday, anyway.",
+        "Count Zero, a very grumpy vampire, stole every lucky number from the kingdom. All the sevens! Even the tiny ones.",
+        "You are the chosen hero because nobody else was home. Your first test stands at the gate: Goblin Gus, who guards it with great enthusiasm and very little skill."],
+      mon: { name: "Goblin Gus", emoji: "\u{1F9CC}", hp: 3, range: 10, tries: 5, xp: 2, gold: 5, dmg: 1,
+        taunt: "I'm thinking of a number from 1 to 10. Bet you can't guess it!", beaten: "Gus drops his club. \"Fine. You may pass. Please don't tell my mum.\"" } },
+    { name: "Whispering Woods", kind: "riddle", intro: ["The trees whisper in rhymes. A wise owl blocks the path, wearing tiny glasses."],
+      riddle: { who: "\u{1F989}", ask: "Hoo hoo! What comes next? 2, 4, 8, 16, ...", options: ["24", "32", "30"], right: 1,
+        yay: "\"Hoo-ray! Correct!\" The owl hands you a scroll and a few coins.", nay: "\"Hoo, no!\" The owl flaps in your face. Ouch.", gold: 3, scrolls: 1 } },
+    { name: "Moo's Market", kind: "shop", intro: ["A cow in a tiny hat waves from a stall. \"Moo-rning, hero! Everything is for sale, except my hat.\""] },
+    { name: "Bubbling Bog", kind: "battle", intro: ["Squelch, squelch. Two slimes have merged into one very confused slime and it is blocking the bridge."],
+      mon: { name: "Slime Twins", emoji: "\u{1F7E2}", hp: 4, range: 20, tries: 6, xp: 3, gold: 7, dmg: 1,
+        taunt: "Blorp! Number from 1 to 20. We are two slimes, so we get to cheat. (We do not.)", beaten: "The slimes split into two happy slimes and wave goodbye." } },
+    { name: "Troll Bridge", kind: "riddle", intro: ["A troll with a clipboard sits at the toll booth. \"No toll,\" he sighs. \"Just a quick riddle. It's in my contract.\""],
+      riddle: { who: "\u{1F9CC}", ask: "What comes next? 1, 1, 2, 3, 5, ...", options: ["7", "8", "9"], right: 1,
+        yay: "\"Ugh, right again.\" He gives you a potion and some coins for being polite.", nay: "\"WRONG!\" The troll honks a tiny horn right at you. Ouch.", gold: 5, potions: 1 } },
+    { name: "Campfire", kind: "camp", intro: ["A cosy campfire crackles under the stars. A hedgehog toasts a marshmallow shaped like the number 3."] },
+    { name: "Zero's Castle", kind: "battle", intro: [
+        "Count Zero's castle is built entirely out of zeros. It is very round and also very cold.",
+        "He floats down the stairs in a long cape. \"A hero? Again? Last time they ran away at the sight of my cape!\""],
+      mon: { name: "Count Zero", emoji: "\u{1F9DB}", hp: 5, range: 40, tries: 6, xp: 0, gold: 0, dmg: 1, boss: true,
+        taunt: "Behold, my secret number! Between 1 and 40. Mwahaha! ...I may have rehearsed that.", beaten: "" } }
+  ];
+  const q = data.quest = Object.assign({ stop: 0, hp: 5, maxhp: 5, lvl: 1, xp: 0, gold: 0, potions: 1, scrolls: 1, done: false }, data.quest || {});
+  const hero = AVATARS[myAvatar()] || "\u{1F98A}";
+  panel("Number Quest", `<div class="qbar" id="qbar"></div><div id="qv"></div><button onclick="show('menu')">Back</button>
+    <small>Chapter 1: The Missing Sevens. Your progress is saved after every stop.</small>`);
+  const bar = () => { $("qbar").innerHTML = `${hero} Lv ${q.lvl} &nbsp; ${"❤️".repeat(Math.max(0, q.hp))}${"\u{1F5A4}".repeat(Math.max(0, q.maxhp - q.hp))}<br>\u{1FA99} ${q.gold} &nbsp; \u{1F9EA} ${q.potions} &nbsp; \u{1F4DC} ${q.scrolls} &nbsp; XP ${q.xp}`; };
+  const view = html => { $("qv").innerHTML = html; bar(); const i = $("qn"); if (i) i.focus(); };
+  const keep = () => save();
+  const LV = [0, 3, 7, 12];
+  const levelOf = xp => 1 + LV.filter(t => xp >= t).length;
+  function gain(xp, gold) {
+    const was = q.lvl; q.xp += xp; q.gold += gold; q.lvl = levelOf(q.xp);
+    if (q.lvl > was) { q.maxhp += q.lvl - was; q.hp = Math.min(q.maxhp, q.hp + (q.lvl - was)); notify(`Level up! You are level ${q.lvl}.`); }
+    keep();
+  }
+  const drink = () => { if (q.potions < 1 || q.hp >= q.maxhp) return false; q.potions--; q.hp = Math.min(q.maxhp, q.hp + 2); keep(); return true; };
+  function story(lines, next, label = "Next") {
+    let i = 0;
+    const step = () => { view(`<div class="qline">${lines[i]}</div><button class="g" id="qnext">${i < lines.length - 1 ? label : "Let's go!"}</button>`);
+      $("qnext").onclick = () => { if (++i < lines.length) step(); else next(); }; };
+    step();
+  }
+  function map() {
+    if (q.done) return ending(true);
+    view(`<div class="qmap">${NODES.map((n, i) => `<div class="${i === q.stop ? "now" : ""}">${i < q.stop ? "✅" : i === q.stop ? "▶️" : "○"} ${n.name}</div>`).join("")}</div>
+      <button class="g" id="go">${q.stop === 0 && q.xp === 0 ? "Begin the quest" : "Continue"}</button>
+      ${q.potions > 0 && q.hp < q.maxhp ? `<button class="y" id="qp">Drink potion (+2 hearts)</button>` : ""}
+      ${q.stop > 0 || q.xp > 0 ? `<button id="qr">Start over</button>` : ""}`);
+    $("go").onclick = () => run(q.stop);
+    if ($("qp")) $("qp").onclick = () => { drink(); map(); };
+    if ($("qr")) $("qr").onclick = () => { if (confirm("Start the story from the beginning?")) { data.quest = null; keep(); screens.quest(); } };
+  }
+  function done() { q.stop++; keep(); if (q.stop >= NODES.length) return win_(); map(); }
+  function run(i) {
+    const n = NODES[i];
+    if (n.kind === "battle") story(n.intro, () => battle(n.mon, done, () => run(i)));
+    else if (n.kind === "riddle") story(n.intro, () => riddle(n.riddle));
+    else if (n.kind === "shop") story(n.intro, shop);
+    else if (n.kind === "camp") story(n.intro, () => { q.hp = q.maxhp; keep(); view(`<div class="qline">You rest by the fire. Hearts restored! The hedgehog shares a marshmallow. You feel ready for anything. Or at least for a vampire.</div><button class="g" id="qc">Onward!</button>`); $("qc").onclick = done; });
+  }
+  function riddle(r) {
+    view(`<div class="qmon">${r.who}</div><div class="qline">${r.ask}</div>${r.options.map((o, i) => `<button class="y" data-o="${i}">${o}</button>`).join("")}`);
+    app.querySelectorAll("[data-o]").forEach(b => b.onclick = () => {
+      const ok = Number(b.dataset.o) === r.right;
+      if (ok) { q.gold += r.gold || 0; q.scrolls += r.scrolls || 0; q.potions += r.potions || 0; } else q.hp = Math.max(1, q.hp - 1);
+      keep();
+      view(`<div class="qline">${ok ? r.yay : r.nay}</div><button class="g" id="qc">Continue</button>`); $("qc").onclick = done;
+    });
+  }
+  function shop() {
+    const draw = (note = "") => {
+      view(`<div class="qmon">\u{1F42E}</div><div class="qline">${note || "Moo! What'll it be?"}</div>
+        <button class="y" id="b1"${q.gold < 5 ? " disabled" : ""}>Potion, 5 \u{1FA99} (heals 2 hearts)</button>
+        <button class="y" id="b2"${q.gold < 4 ? " disabled" : ""}>Hint scroll, 4 \u{1FA99}</button>
+        <button class="g" id="bx">Leave the market</button>`);
+      $("b1").onclick = () => { q.gold -= 5; q.potions++; keep(); draw("A potion! Drink responsibly."); };
+      $("b2").onclick = () => { q.gold -= 4; q.scrolls++; keep(); draw("A scroll! It's mostly accurate."); };
+      $("bx").onclick = done;
+    };
+    draw();
+  }
+  function battle(m, onWin, onLose) {
+    let mhp = m.hp, secret, left, low, high, used = 0, scrolled = false, over = false;
+    const par = Math.ceil(Math.log2(m.range)) - (m.boss ? 1 : 0);
+    const newRound = () => { secret = rand(1, m.range); left = m.tries; low = 1; high = m.range; scrolled = false; used = 0; };
+    const hearts = () => "\u{1F49A}".repeat(mhp) + "\u{1F90D}".repeat(m.hp - mhp);
+    function draw(msg) {
+      view(`<div class="qmon">${m.emoji}</div><div>${m.name} ${hearts()}</div>
+        <div class="qline" id="qm">${msg}</div>
+        <p>Guesses left: <b>${left}</b> &nbsp; Range: <b>${low} - ${high}</b></p>
+        <form id="qf"><input id="qn" type="number" inputmode="numeric" min="1" max="${m.range}" placeholder="?" style="width:90px;text-align:center"> <button class="g" type="submit">Attack!</button></form>
+        <button class="y" id="qs"${q.scrolls < 1 || scrolled ? " disabled" : ""}>Read scroll (${q.scrolls})</button>
+        <button class="y" id="qp"${q.potions < 1 || q.hp >= q.maxhp ? " disabled" : ""}>Potion (${q.potions})</button>`);
+      $("qf").onsubmit = e => { e.preventDefault(); guess(Number($("qn").value)); };
+      $("qs").onclick = () => { q.scrolls--; scrolled = true; keep(); draw(`The scroll whispers: "It is an ${secret % 2 ? "ODD" : "EVEN"} number!"`); };
+      $("qp").onclick = () => { drink(); draw("Glug glug. Feeling better!"); };
+    }
+    function guess(n) {
+      if (over) return;
+      if (!Number.isInteger(n) || n < 1 || n > m.range) return draw(`Pick a whole number from 1 to ${m.range}.`);
+      used++; left--;
+      if (n === secret) {
+        const crit = used <= par, dmg = (1 + (q.lvl >= 3 ? 1 : 0)) * (crit ? 2 : 1);
+        mhp = Math.max(0, mhp - dmg);
+        if (mhp === 0) { over = true; return victory(crit); }
+        newRound(); return draw(`${crit ? "CRITICAL HIT! " : "Hit! "}${m.name} loses ${dmg} heart${dmg > 1 ? "s" : ""}. New secret number rolled!`);
+      }
+      if (n < secret) low = Math.max(low, n + 1); else high = Math.min(high, n - 1);
+      const hint = n < secret ? "Too low!" : "Too high!";
+      if (left > 0) return draw(`${hint} ${n < secret ? "Aim higher." : "Aim lower."}`);
+      q.hp -= m.dmg; keep();
+      if (q.hp <= 0) { over = true; return defeat(); }
+      newRound(); draw(`${hint} Out of guesses. ${m.name} bonks you for ${m.dmg} heart! The number was ${secret}. New number rolled!`);
+    }
+    function victory(crit) {
+      if (m.boss) { gain(0, 0); return onWin(); }
+      gain(m.xp, m.gold);
+      view(`<div class="qmon">\u{1F3C6}</div><div class="qline">${crit ? "CRITICAL finish! " : ""}${m.beaten}<br>You get ${m.xp} XP and ${m.gold} \u{1FA99}.</div><button class="g" id="qc">Continue</button>`);
+      $("qc").onclick = onWin;
+    }
+    function defeat() {
+      q.hp = q.maxhp; keep();
+      view(`<div class="qmon">\u{1F4AB}</div><div class="qline">You fainted! A friendly cow drags you back to the start of this stop and feeds you soup. Hearts restored.</div><button class="g" id="qc">Try again</button>`);
+      $("qc").onclick = onLose;
+    }
+    newRound(); draw(m.taunt);
+  }
+  function win_() {
+    const first = !q.done; q.done = true; keep();
+    const reward = first ? 150 : 20;
+    win("quest", reward); unlock("quest"); report("quest", { first });
+    ending(false, reward);
+  }
+  function ending(again, reward) {
+    view(`<div class="qmon">\u{1F389}</div><div class="qline">${again ? "You already saved Numeria! The sevens are back and very smug about it." :
+      "Count Zero droops. \"Nobody ever counts me,\" he sniffles. \"I'm just nothing.\" You give him a shiny 1. He is now Count One, and he is thrilled."}
+      <br><br>The lucky sevens roll back into Numeria, the kingdom cheers, and the cow gets her hat a ribbon.${reward ? `<br><br><b>Quest complete! +${reward} coins</b>` : ""}</div>
+      <p><small>More chapters are coming.</small></p>
+      <button class="y" id="qa">Play again</button>`);
+    $("qa").onclick = () => { data.quest = { done: true }; keep(); screens.quest(); };
+    offerShare("I saved the kingdom of Numeria in Number Quest on Lucky Number Arcade! Can you?");
+  }
+  map();
 },
 
 whack() {
