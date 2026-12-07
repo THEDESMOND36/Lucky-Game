@@ -533,6 +533,7 @@ async function sync() {
       guess_best: data.best.guess || null, memory_best: data.best.memory || null,
       brick_best: data.best.brick || 0, mole_best: data.best.mole || 0,
       reaction_best: data.best.reaction || null,
+      g2048_best: data.best.g2048 || 0, g2048h_best: data.best.g2048h || 0,
       achievements: data.ach.length });
     if (error) throw error;
     return true;
@@ -551,7 +552,9 @@ const BOARDS = {
   memory: ["Memory", "memory_best", true, v => v + " moves"],
   brick: ["Brick", "brick_best", false, v => v + " pts"],
   mole: ["Mole", "mole_best", false, v => v + " hits"],
-  reaction: ["Reaction", "reaction_best", true, v => v + " ms"]
+  reaction: ["Reaction", "reaction_best", true, v => v + " ms"],
+  g2048: ["2048", "g2048_best", false, v => v + " pts"],
+  g2048h: ["2048 Hard", "g2048h_best", false, v => v + " pts"]
 };
 async function loadBoard(tab) {
   const [, column, lowFirst, format] = BOARDS[tab];
