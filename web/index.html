@@ -165,6 +165,7 @@ function win(game, reward) {
   if (!data.wins.includes(game)) data.wins.push(game);
   data.coins += reward; data.points += reward; save(); celebrate();
   unlock("first_win");
+  weekEvent("wins"); weekEvent(game);
   if (game === "boss") unlock("boss");
   if (data.points >= 500) unlock("star");
 }
@@ -212,9 +213,10 @@ function notify(text) {
 }
 function report(game, result) {
   progress(game, result);
+  weekEvent("plays"); if (game === "snake") weekEvent("snake", result.score);
   const done = doneToday();
   todaysChallenges().filter(c => c.game === game && !done.includes(c.id) && c.test(result)).forEach(c => {
-    done.push(c.id); data.coins += REWARD; data.points += REWARD; save(); bumpStreak();
+    done.push(c.id); data.coins += REWARD; data.points += REWARD; save(); bumpStreak(); weekEvent("daily");
     notify(`Daily challenge complete: ${c.text}. +${REWARD} coins`);
     if (todaysChallenges().every(x => done.includes(x.id))) unlock("daily");
     if (data.points >= 500) unlock("star");
@@ -228,6 +230,70 @@ function dailyCard() {
     : `<div><span>&#9675;</span><span>${c.text}</span><span>+${REWARD}</span></div>`).join("")}
     <small>${count === 3 ? "All done! " : ""}New challenges every day.<br>Streak: ${streakNow()} day${streakNow() === 1 ? "" : "s"} &#128293;${data.freezes ? ` &middot; &#10052; freeze x${data.freezes}` : ""}</small></div>`;
 }
+
+// ---------- weekly tournament ----------
+// A week runs Monday 00:00 UTC to the next Monday. Weekly points = points earned since the week began.
+const WEEK_COINS = 100;
+const WEEKLY = [
+  { id: "w_wins", text: "Win 10 games", target: 10, metric: "wins" },
+  { id: "w_ttt", text: "Beat the computer at Tic-Tac-Toe 3 times", target: 3, metric: "ttt" },
+  { id: "w_daily", text: "Complete 10 daily challenges", target: 10, metric: "daily" },
+  { id: "w_snake", text: "Score 12 in Number Snake", target: 12, metric: "snake" },
+  { id: "w_ranked", text: "Win 2 ranked online matches", target: 2, metric: "tttonline" },
+  { id: "w_play", text: "Finish 20 games", target: 20, metric: "plays" }];
+const BADGES = { champion: ["\u{1F451}", "Weekly Champion", 300], podium: ["\u{1F3C5}", "Podium Finish", 150],
+  top10: ["\u{1F396}\uFE0F", "Top 10", 75], played: ["\u2B50", "Tournament Player", 0] };
+const weekId = (back = 0) => { const day = Math.floor(Date.now() / 864e5); return day - ((day + 3) % 7) - back * 7; };
+const weekDate = (back = 0) => new Date(weekId(back) * 864e5).toISOString().slice(0, 10);
+function wk() {
+  const id = weekId();
+  if (!data.wk || data.wk.id !== id) data.wk = { id, base: data.points || 0, prog: {}, done: [], joined: data.wk ? !!data.wk.joined : false };
+  return data.wk;
+}
+const weekPoints = () => Math.max(0, (data.points || 0) - wk().base);
+const weeklyChallenges = () => { const n = Math.floor(weekId() / 7); return [0, 2, 4].map(i => WEEKLY[(n + i) % WEEKLY.length]); };
+function weekEvent(metric, value = 1) {
+  const w = wk();
+  w.prog[metric] = metric === "snake" ? Math.max(w.prog[metric] || 0, value) : (w.prog[metric] || 0) + value;
+  weeklyChallenges().forEach(c => {
+    if (c.metric !== metric || w.done.includes(c.id) || w.prog[metric] < c.target) return;
+    w.done.push(c.id); data.coins += WEEK_COINS; data.points += WEEK_COINS;
+    notify(`Weekly challenge complete: ${c.text}. +${WEEK_COINS} coins`);
+  });
+  save();
+}
+async function weeklySync() {
+  const p = data.profile;
+  if (!database() || !p || !wk().joined) return false;
+  try {
+    await userId(true);
+    const { error } = await database().rpc("weekly_submit", { p_name: p.name, p_avatar: p.avatar, p_points: Math.min(3000, weekPoints()) });
+    if (error) throw error;
+    return true;
+  } catch (e) { console.warn("Weekly sync failed:", e.message || e); return false; }
+}
+// after a week ends, look up my place once and hand out a badge
+async function checkWeeklyBadges() {
+  const db = database(), last = weekDate(1);
+  if (!db || !data.profile || data.weekChecked === last) return;
+  try {
+    if (!(await userId(false))) return;
+    const { data: rows, error } = await db.rpc("weekly_rank", { p_week: last });
+    if (error) throw error;
+    data.weekChecked = last;
+    const r = Array.isArray(rows) ? rows[0] : rows;
+    if (r) {
+      const rank = Number(r.rank), type = rank === 1 ? "champion" : rank <= 3 ? "podium" : rank <= 10 ? "top10" : "played";
+      data.badges = data.badges || [];
+      data.badges.push({ type, week: last, rank });
+      if (BADGES[type][2]) data.coins += BADGES[type][2];   // coins only, so the bonus does not count toward next week
+      notify(`Tournament badge: ${BADGES[type][1]}! ${BADGES[type][2] ? "+" + BADGES[type][2] + " coins" : ""}`);
+    }
+    save();
+  } catch (e) { console.warn("Badge check failed:", e.message || e); }
+}
+const badgeRow = () => (data.badges || []).slice(-12).reverse().map(b =>
+  `<div class="row"><span>${BADGES[b.type][0]}</span><span>${BADGES[b.type][1]}<br><small style="margin:0">Week of ${b.week} &middot; place ${Number(b.rank)}</small></span></div>`).join("");
 
 // ---------- score sharing ----------
 function siteLink() { return location.protocol.startsWith("http") ? location.origin + location.pathname : ""; }
@@ -295,7 +361,7 @@ function progress(game, r) {
 // ---------- profile and global leaderboard ----------
 const AVATARS = ["\u{1F98A}", "\u{1F43C}", "\u{1F438}", "\u{1F419}", "\u{1F981}", "\u{1F427}", "\u{1F916}", "\u{1F47E}", "\u{1F42F}", "\u{1F984}", "\u{1F409}", "\u{1F47D}", "\u{1F996}", "\u{1F451}", "\u{1F9D9}", "\u{1F977}"];
 const BASE_AVATARS = 8;   // the first 8 are free; the rest are sold in the shop
-let client = null, syncTimer = null, lastSyncError = "";
+let client = null, syncTimer = null, weekTimer = null, lastSyncError = "";
 function database() {
   const c = window.ARCADE_CONFIG;
   if (!client && c && c.url && c.key && window.supabase) client = window.supabase.createClient(c.url, c.key);
@@ -328,6 +394,7 @@ async function sync() {
 function queueSync() {
   clearTimeout(syncTimer);
   if (data.profile && data.profile.joined) syncTimer = setTimeout(sync, 1500);
+  if (data.wk && data.wk.joined) { clearTimeout(weekTimer); weekTimer = setTimeout(weeklySync, 1500); }
 }
 const safe = text => String(text).replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
 const BOARDS = {
@@ -360,6 +427,7 @@ async function loadBoard(tab) {
 }
 
 function show(name) {
+  wk();
   clearTimeout(timer); keys = null; current = name;
   if (cleanup) { const c = cleanup; cleanup = null; c(); }
   screens[name]();
@@ -882,7 +950,7 @@ awards() {
   panel("Achievements", ACHIEVEMENTS.map(([id, title, text]) => {
     const got = data.ach.includes(id);
     return `<div class="row ${got ? "" : "locked"}"><span>${got ? "\u{1F3C6}" : "\u{1F512}"}</span><span>${title}<br><small style="margin:0">${text}</small></span><span>${got ? "Done" : ""}</span></div>`;
-  }).join(""));
+  }).join("") + ((data.badges || []).length ? `<h3>Tournament badges</h3>${badgeRow()}` : ""));
 },
 
 menu() {
@@ -892,6 +960,7 @@ menu() {
     <div><button class="v" onclick="show('profile')">${data.profile ? AVATARS[data.profile.avatar] + " " + safe(data.profile.name) : "Create Profile"}</button>
     <button class="y" onclick="show('board')">Leaderboard</button>
     <button class="p" onclick="show('tttrank')">&#127942; Online Rank</button>
+    <button class="v" onclick="show('weekly')">&#127937; Weekly Tournament</button>
     <button class="g" onclick="show('awards')">Achievements ${data.ach.length}/${ACHIEVEMENTS.length}</button>
     <button class="o" onclick="show('shop')">&#128717; Shop</button></div>${titleLine()}
     ${dailyCard()}
@@ -1069,6 +1138,51 @@ tttroom() {
     if (!new RegExp(`^[${ROOM_CHARS}]{4}$`).test(code)) return say("Enter the 4-character code (it has no O, I, L, 0 or 1).");
     playTTT({ mode: "room", role: "O", code });
   };
+},
+
+weekly() {
+  const db = database(), w = wk(), left = (weekId() + 7) * 864e5 - Date.now();
+  const days = Math.floor(left / 864e5), hours = Math.floor(left % 864e5 / 36e5);
+  const list = weeklyChallenges().map(c => {
+    const have = Math.min(c.target, w.prog[c.metric] || 0), done = w.done.includes(c.id);
+    return `<div class="${done ? "done" : ""}"><span>${done ? "&#10004;" : "&#9675;"}</span><span>${c.text}</span><span>${done ? "Done" : have + "/" + c.target}</span></div>`;
+  }).join("");
+  panel("Weekly Tournament", `<p>Ends in <b>${days}d ${hours}h</b> (Mondays 05:30 India time).<br>Your points this week: <b style="color:#ffc928">${weekPoints()}</b></p>
+    <div class="panel daily"><h2>Weekly Challenges ${w.done.length}/3</h2>${list}<small>+${WEEK_COINS} coins each. Resets every Monday.</small></div>
+    <p id="msg"></p>
+    ${!db ? "<small>The tournament needs the online connection, which isn't set up here.</small>"
+      : !data.profile ? `<button class="g" onclick="show('profile')">Create a profile to enter</button>`
+      : `<button class="${w.joined ? "p" : "g"}" id="enter">${w.joined ? "Leave tournament" : "Join this week's tournament"}</button>`}
+    <h3>This week</h3><div id="wlist"></div>
+    <h3>Champions</h3><div id="champs"></div>
+    <div id="wbadges"></div>
+    <button onclick="show('menu')">Back</button>`);
+  const showBadges = () => { if ($("wbadges")) $("wbadges").innerHTML = (data.badges || []).length ? `<h3>Your badges</h3>${badgeRow()}` : ""; };
+  showBadges();
+  if (!db) { $("wlist").textContent = "Not connected."; $("champs").textContent = ""; return; }
+  if ($("enter")) $("enter").onclick = async () => {
+    w.joined = !w.joined; save();
+    if (w.joined) { say("Joining..."); await weeklySync(); }
+    if (current === "weekly") screens.weekly();
+  };
+  (async () => {
+    try {
+      await checkWeeklyBadges(); showBadges();
+      if (w.joined) await weeklySync();
+      const me = await userId(false);
+      const top = await db.from("weekly_scores").select("*").eq("week_start", weekDate()).order("points", { ascending: false }).limit(20);
+      if (top.error) throw top.error;
+      if (current !== "weekly") return;
+      $("wlist").innerHTML = top.data.length ? top.data.map((r, i) => `<div class="row${r.id === me ? " me" : ""}">
+        <span>${i + 1}.</span><span>${AVATARS[r.avatar] || ""} ${safe(r.name)}</span><span>${Number(r.points)} pts</span></div>`).join("")
+        : "No one has joined yet. Be the first!";
+      const ch = await db.rpc("weekly_champions");
+      if (ch.error) throw ch.error;
+      if (current !== "weekly") return;
+      $("champs").innerHTML = ch.data && ch.data.length ? ch.data.map(r => `<div class="row"><span>&#128081;</span><span>${AVATARS[r.avatar] || ""} ${safe(r.name)}<br><small style="margin:0">Week of ${safe(r.week_start)}</small></span><span>${Number(r.points)} pts</span></div>`).join("")
+        : "The first champion will be crowned when this week ends.";
+    } catch (e) { if (current === "weekly") { $("wlist").textContent = "Could not load the tournament."; $("champs").textContent = ""; } }
+  })();
 },
 
 tttrank() {
