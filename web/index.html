@@ -301,7 +301,8 @@ function save() {
   document.getElementById("coins").textContent = "Coins: " + data.coins;
   queueSync();
 }
-function win(game, reward) {
+function win(game, reward, opts = {}) {
+  const base = reward;
   if (!data.wins.includes(game)) data.wins.push(game);
   const mult = eventMult();
   if (mult > 1) { reward = Math.round(reward * mult); notify(`Event bonus: x${mult} coins`); }
@@ -309,11 +310,50 @@ function win(game, reward) {
     data.featuredDay = dayNumber(); reward += FEATURED_BONUS; notify(`Game of the day bonus: +${FEATURED_BONUS} coins`);
   }
   data.coins += reward; data.points += reward; save(); celebrate();
+  if (!opts.noSrv) srvAward(game, base, opts.score);
   unlock("first_win");
   weekEvent("wins"); weekEvent(game);
   if (game === "boss") unlock("boss");
   if (data.points >= 500) unlock("star");
 }
+// ---------- server-held points ----------
+// Once you have joined the leaderboard, the database decides how many points you get.
+// The browser still gives coins right away, but points, weekly and daily scores come from the server.
+const srvOn = () => !!(database() && data.profile && data.profile.joined);
+let srvChain = Promise.resolve();
+const queued = job => { srvChain = srvChain.then(job).catch(e => console.warn("Server points:", (e && e.message) || e)); return srvChain; };
+async function rpc(name, args) {
+  const db = database(); if (!db) throw new Error("not connected");
+  await userId(true);
+  const r = await db.rpc(name, args || {});
+  if (r.error) throw new Error(r.error.message || "request failed");
+  return r.data;
+}
+function applyState(r) {
+  const st = r && (r.state || r);
+  if (!st || typeof st.balance !== "number") return r;
+  data.srv = { b: st.balance, w: st.week, d: st.day, wid: weekId(), did: utcDay() };
+  save();
+  return r;
+}
+let lastRefresh = 0;
+function refreshState(force) {
+  if (!srvOn() || (!force && Date.now() - lastRefresh < 20000)) return;
+  lastRefresh = Date.now(); queued(() => rpc("my_points").then(applyState));
+}
+const srvAward = (game, amount, score) => {
+  if (srvOn() && amount > 0) queued(() => rpc("game_award", { p_game: game, p_amount: Math.round(amount), p_score: score == null ? null : Math.round(score) }).then(applyState));
+};
+// snake challenges are claimed after the run is reported, so the server has the proof
+const snakeLater = [], SNAKE_CLAIMS = ["snake5", "snake8", "w_snake"];
+function srvClaim(kind, id) {
+  if (!srvOn()) return;
+  const job = () => rpc(kind === "daily" ? "claim_daily" : "claim_weekly", { p_id: id }).then(applyState);
+  if (SNAKE_CLAIMS.includes(id)) snakeLater.push(job); else queued(job);
+}
+const flushSnake = () => { snakeLater.splice(0).forEach(job => queued(job)); };
+const claimStreak = count => { if (srvOn()) queued(() => rpc("claim_streak", { p_count: count }).then(applyState)); };
+const claimOnline = id => { if (srvOn()) queued(() => rpc("claim_online", { p_game: id }).then(applyState)); };
 function spend(cost) { if (data.coins < cost) return false; data.coins -= cost; save(); return true; }
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const $ = id => document.getElementById(id);
@@ -363,7 +403,7 @@ function report(game, result) {
   weekEvent("plays"); if (game === "snake") weekEvent("snake", result.score);
   const done = doneToday();
   todaysChallenges().filter(c => c.game === game && !done.includes(c.id) && c.test(result)).forEach(c => {
-    done.push(c.id); data.coins += REWARD; data.points += REWARD; save(); bumpStreak(); weekEvent("daily");
+    done.push(c.id); data.coins += REWARD; data.points += REWARD; save(); srvClaim("daily", c.id); bumpStreak(); weekEvent("daily");
     notify(`Daily challenge complete: ${c.text}. +${REWARD} coins`);
     if (todaysChallenges().every(x => done.includes(x.id))) unlock("daily");
     if (data.points >= 500) unlock("star");
@@ -384,7 +424,7 @@ function dayState() {
   if (!data.dp || data.dp.id !== utcDay()) data.dp = { id: utcDay(), base: data.points || 0 };
   return data.dp;
 }
-const dayPoints = () => Math.max(0, (data.points || 0) - dayState().base);
+const dayPoints = () => srvOn() && data.srv && data.srv.did === utcDay() ? data.srv.d : Math.max(0, (data.points || 0) - dayState().base);
 const lastPlay = {};
 function countPlay(game) {
   const db = database();
@@ -414,7 +454,7 @@ function wk() {
   if (!data.wk || data.wk.id !== id) data.wk = { id, base: data.points || 0, prog: {}, done: [], joined: data.wk ? !!data.wk.joined : false };
   return data.wk;
 }
-const weekPoints = () => Math.max(0, (data.points || 0) - wk().base);
+const weekPoints = () => srvOn() && data.srv && data.srv.wid === weekId() ? data.srv.w : Math.max(0, (data.points || 0) - wk().base);
 const weeklyChallenges = () => { const n = Math.floor(weekId() / 7); return [0, 2, 4].map(i => WEEKLY[(n + i) % WEEKLY.length]); };
 function weekEvent(metric, value = 1) {
   const w = wk();
@@ -422,6 +462,7 @@ function weekEvent(metric, value = 1) {
   weeklyChallenges().forEach(c => {
     if (c.metric !== metric || w.done.includes(c.id) || w.prog[metric] < c.target) return;
     w.done.push(c.id); data.coins += WEEK_COINS; data.points += WEEK_COINS;
+    srvClaim("weekly", c.id);
     notify(`Weekly challenge complete: ${c.text}. +${WEEK_COINS} coins`);
   });
   save();
@@ -606,6 +647,7 @@ function buildNav() {
 const markNav = name => $("nav").querySelectorAll("button").forEach(b => { const on = b.dataset.s === SECTION[name]; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
 function show(name) {
   wk(); dayState(); rememberGame(name);
+  if (["profile", "compete", "weekly", "menu", "board"].includes(name)) refreshState();
   document.body.classList.toggle("home", name === "menu"); markNav(name);
   clearTimeout(timer); keys = null; current = name;
   if (cleanup) { const c = cleanup; cleanup = null; c(); }
@@ -803,6 +845,7 @@ function bumpStreak() {
   s.last = dayStr(0);
   const bonus = Math.min(s.count, 10) * 2;
   data.coins += bonus; data.points += bonus; save();
+  claimStreak(s.count);
   notify(`${s.count}-day streak! +${bonus} coins`);
 }
 
@@ -998,7 +1041,7 @@ function tttGame(cfg) {
       if (why === "forfeit") text = `${oppName()} gave up. You win!`;
       if (why === "optime") text = `${oppName()} ran out of time. You win!`;
       if (why === "time") text = "You ran out of time. You lose.";
-      if (won && cfg.mode === "online" && played >= 5 && onlineReward()) { win("tttonline", 15); text += " +15 coins"; }
+      if (won && cfg.mode === "online" && played >= 5 && onlineReward()) { win("tttonline", 15, { noSrv: true }); text += " +15 coins"; }
       say(text);
       if (won && cfg.mode === "online") offerShare("I beat a player online at Vanishing Tic-Tac-Toe on Lucky Number Arcade! Can you?");
       $("again").disabled = !oppHere || why === "left";
@@ -1304,7 +1347,7 @@ profile() {
     <input id="name" maxlength="16" placeholder="Nickname" aria-label="Nickname" value="${p ? safe(p.name) : ""}">
     <div class="avatars">${AVATARS.map((a, i) => avatarOwned(i) ? `<button data-a="${i}" aria-label="Avatar ${i + 1}">${a}</button>` : "").join("")}</div>
     <button class="g" id="saveProfile">Save</button><p id="msg"></p>
-    <div class="row"><span>Arcade points</span><span>${data.points}</span></div>
+    <div class="row"><span>Arcade points</span><span>${srvOn() && data.srv ? data.srv.b : data.points}</span></div>
     <div class="row"><span>Best Snake score</span><span>${data.best.snake || 0}</span></div>
     <div class="row"><span>Fewest guess tries</span><span>${data.best.guess || "-"}</span></div>
     <div class="row"><span>Fewest memory moves</span><span>${data.best.memory || "-"}</span></div>
@@ -1389,18 +1432,41 @@ menu() {
 },
 
 guess() {
-  let number = rand(1, 50), tries = 0, low = 1, high = 50, done = false, hinted = false;
+  let number = rand(1, 50), tries = 0, low = 1, high = 50, done = false, hinted = false, S = null, busy = false, gone = false;
   panel("Sneaky Number", `<p>Guess 1 to 50. After every 3 wrong guesses the number moves!</p>${FORM}
     <p id="range"></p><button class="y" id="hint">${hintLabel()}</button><button onclick="show('guess')">New Game</button>`);
   const range = () => { $("range").textContent = `Range: ${low} to ${high} | Tries: ${tries}`; };
-  numberForm(n => {
-    if (done) return;
+  const share = () => offerShare(`I guessed the sneaky number in ${tries} ${tries === 1 ? "try" : "tries"} on Lucky Number Arcade! Can you beat me?`);
+  cleanup = () => { gone = true; };
+  // Signed in: the database holds the secret number and judges every guess. Otherwise the game runs here.
+  if (srvOn()) rpc("game_start", { p_game: "guess" }).then(s => { if (!gone) S = s; }).catch(() => {});
+  numberForm(async n => {
+    if (done || busy) return;
     if (!Number.isInteger(n) || n < 1 || n > 50) return say("Type a whole number from 1 to 50.");
+    if (S) {
+      busy = true;
+      try {
+        const r = await rpc("guess_try", { p_session: S.id, p_n: n });
+        if (gone) return;
+        tries = r.tries;
+        if (r.res === "correct") {
+          done = true; hinted = !!r.hinted;
+          win("guess", r.reward, { noSrv: true }); applyState(r.state);
+          say(`Correct! +${r.reward} coins`); report("guess", { tries, hinted }); share();
+        } else {
+          low = r.lo; high = r.hi;
+          say((r.res === "low" ? "Too low!" : "Too high!") + (r.moved ? " The number moved!" : ""));
+        }
+      } catch (e) {
+        if (!gone) say(/too fast/.test(e.message) ? "Easy there. Give it a second between guesses." : "Could not reach the game server. Press New Game to try again.");
+      }
+      busy = false; if (!gone) range();
+      return;
+    }
     tries++;
     if (n === number) {
       done = true; const reward = Math.max(5, 30 - 3 * tries);
-      win("guess", reward); say(`Correct! +${reward} coins`); report("guess", { tries, hinted });
-      offerShare(`I guessed the sneaky number in ${tries} ${tries === 1 ? "try" : "tries"} on Lucky Number Arcade! Can you beat me?`);
+      win("guess", reward, { noSrv: true }); say(`Correct! +${reward} coins`); report("guess", { tries, hinted }); share();
     } else {
       let text = n < number ? "Too low!" : "Too high!";
       if (n < number) low = Math.max(low, n + 1); else high = Math.min(high, n - 1);
@@ -1414,12 +1480,25 @@ guess() {
     }
     range();
   });
-  $("hint").onclick = () => {
-    if (done || high - low <= 4) return say("No hint needed right now.");
-    if (data.hints > 0) { data.hints--; save(); } else if (!spend(10)) return say("Not enough coins.");
-    const q = Math.floor((high - low) / 4);
-    hinted = true;
-    low = Math.max(low, number - q); high = Math.min(high, number + q);
+  $("hint").onclick = async () => {
+    if (done || busy || high - low <= 4) return say("No hint needed right now.");
+    if (data.hints <= 0 && data.coins < 10) return say("Not enough coins.");
+    if (S) {
+      busy = true;
+      try {
+        const r = await rpc("guess_hint", { p_session: S.id });
+        if (gone) return;
+        if (!r.ok) { busy = false; return say("No hint needed right now."); }
+        if (data.hints > 0) { data.hints--; save(); } else spend(10);
+        hinted = true; low = r.lo; high = r.hi;
+      } catch (e) { busy = false; return say("Could not reach the game server."); }
+      busy = false;
+    } else {
+      if (data.hints > 0) { data.hints--; save(); } else if (!spend(10)) return say("Not enough coins.");
+      const q = Math.floor((high - low) / 4);
+      hinted = true;
+      low = Math.max(low, number - q); high = Math.min(high, number + q);
+    }
     say("The range just got smaller."); range(); $("hint").textContent = hintLabel();
   };
   range();
@@ -1430,7 +1509,9 @@ snake() {
     <div class="pad"><button data-k="ArrowUp" aria-label="Up">&#9650;</button><br><button data-k="ArrowLeft" aria-label="Left">&#9664;</button><button data-k="ArrowDown" aria-label="Down">&#9660;</button><button data-k="ArrowRight" aria-label="Right">&#9654;</button></div>
     <button class="g" onclick="show('snake')">Restart</button><small>Eat numbers in order. Arrows, WASD or buttons. Space pauses.</small>`);
   const g = $("c").getContext("2d");
-  let body = [[5,10],[4,10],[3,10]], dir = [1,0], next = dir, score = 0, target = 1, foods = [], paused = false, over = false;
+  let body = [[5,10],[4,10],[3,10]], dir = [1,0], next = dir, score = 0, target = 1, foods = [], paused = false, over = false, paid = false;
+  const awardRun = bonus => { if (paid) return; paid = true; if (score > 0) srvAward("snake", 2 * score + (score >= 5 ? 10 : 0) + (bonus ? 30 : 0), score); flushSnake(); };
+  cleanup = () => { if (!over) { over = true; awardRun(false); } };
   const hit = (list, x, y) => list.some(p => p[0] === x && p[1] === y);
   function fill() {
     for (let n = target; n < target + 3; n++) {
@@ -1460,6 +1541,7 @@ snake() {
         const today = new Date().toDateString();
         const bonus = score === lucky() && data.daily !== today;
         if (bonus) { data.daily = today; data.coins += 30; data.points += 30; save(); }
+        awardRun(bonus);
         draw(); if (bonus) say("Daily lucky number! +30 coins");
         if (score > 0) offerShare(`I scored ${score} in Number Snake on Lucky Number Arcade! Can you beat me?`);
         return;
@@ -1469,7 +1551,7 @@ snake() {
         foods = foods.filter(f => f !== food);
         if (eating) {
           score++; target++; data.coins += 2; data.points += 2; save();
-          if (score === 5) win("snake", 10);
+          if (score === 5) win("snake", 10, { noSrv: true });
           report("snake", { score });
         } else { data.coins = Math.max(0, data.coins - 3); save(); }
         fill();
@@ -1693,7 +1775,7 @@ tttranked() {
     if (g.reason === "timeout") text = won ? "Your opponent ran out of time. You win!" : "You ran out of time. You lose.";
     if (g.winner === "draw") text += " No rating change.";
     else text += g.rated ? (won ? " +20 rating" : " -10 rating") : " (Not rated: you've played this player many times today.)";
-    if (won && g.rated && g.move_count >= 6 && !paid && onlineReward()) { paid = true; win("tttonline", 15); text += " +15 coins"; }
+    if (won && g.rated && g.move_count >= 6 && !paid && onlineReward()) { paid = true; win("tttonline", 15, { noSrv: true }); claimOnline(g.id); text += " +15 coins"; }
     if (won) { celebrate(); offerShare("I beat a player online at Vanishing Tic-Tac-Toe on Lucky Number Arcade! Can you?"); }
     say(text); loadRank();
   }
@@ -1802,7 +1884,7 @@ memory() {
       say("Moves: " + ++count);
       if (values[open[0]] === values[open[1]]) {
         open.forEach(x => done.add(x)); open = [];
-        if (done.size === 16) { const r = Math.max(10, 40 - count); win("memory", r); say(`Cleared in ${count} moves! +${r} coins`); report("memory", { moves: count, peeked });
+        if (done.size === 16) { const r = Math.max(10, 40 - count); win("memory", r, { score: count }); say(`Cleared in ${count} moves! +${r} coins`); report("memory", { moves: count, peeked });
       offerShare(`I cleared Memory Match in ${count} moves on Lucky Number Arcade! Can you beat me?`); }
       } else { busy = true; timer = setTimeout(hide, 800); }
     }
@@ -2360,24 +2442,72 @@ whack() {
 },
 
 reaction() {
-  let state="waiting",started=0;
+  let state = "waiting", started = 0, S = null, gone = false;
   panel("Reaction Rush", `<p id="msg">Press START, wait for green, then tap as fast as you can.</p><button class="wide g" id="react">START</button><p id="result"></p><button onclick="show('reaction')">Try Again</button>`);
-  const b=$("react");
-  b.onclick=()=>{
-    if(state==="waiting"){state="ready";b.textContent="WAIT FOR GREEN...";b.style.background="#ff5ca8";timer=setTimeout(()=>{if(state!=="ready")return;state="go";started=performance.now();b.disabled=false;b.textContent="TAP NOW!";b.style.background="#42e66c";say("GO GO GO!");},rand(1500,4000));}
-    else if(state==="ready"){clearTimeout(timer);state="false";b.disabled=true;b.textContent="TOO SOON!";say("Too soon! Restart and wait for green.");}
-    else if(state==="go"){const ms=Math.round(performance.now()-started);state="done";b.disabled=true;b.textContent="DONE";$("result").textContent=`Your reaction time: ${ms} ms`;report("reaction", { ms });if(ms<350){win("reaction",25);say("Lightning reflexes! +25 coins");offerShare(`My Reaction Rush time was ${ms} ms on Lucky Number Arcade!`);}else say("Nice try! Get under 350 ms to earn coins.");}
+  const b = $("react");
+  cleanup = () => { gone = true; };
+  const goGreen = () => {
+    if (state !== "ready") return;
+    state = "go"; started = performance.now(); b.disabled = false; b.textContent = "TAP NOW!"; b.style.background = "#42e66c"; say("GO GO GO!");
+    if (S) rpc("react_ready", { p_session: S.id }).catch(() => {});
+  };
+  const finish = (ms, fromServer) => {
+    $("result").textContent = `Your reaction time: ${ms} ms`; report("reaction", { ms });
+    if (ms < 350) { win("reaction", 25, { noSrv: true }); say("Lightning reflexes! +25 coins"); offerShare(`My Reaction Rush time was ${ms} ms on Lucky Number Arcade!`); }
+    else say("Nice try! Get under 350 ms to earn coins.");
+  };
+  b.onclick = async () => {
+    if (state === "waiting") {
+      state = "ready"; b.textContent = "WAIT FOR GREEN..."; b.style.background = "#ff5ca8";
+      // Signed in: the database picks the waiting time and times your tap
+      if (srvOn()) {
+        try { S = await rpc("game_start", { p_game: "reaction" }); } catch (e) { S = null; }
+        if (gone || state !== "ready") return;
+      }
+      timer = setTimeout(goGreen, S ? S.delay_ms : rand(1500, 4000));
+    } else if (state === "ready") {
+      clearTimeout(timer); state = "false"; b.disabled = true; b.textContent = "TOO SOON!"; say("Too soon! Restart and wait for green.");
+    } else if (state === "go") {
+      const local = Math.round(performance.now() - started);
+      state = "done"; b.disabled = true; b.textContent = "DONE";
+      if (!S) return finish(local, false);
+      try {
+        const r = await rpc("react_tap", { p_session: S.id });
+        if (gone) return;
+        if (r.early) { b.textContent = "TOO SOON!"; return say("Too soon! Restart and wait for green."); }
+        if (r.invalid) return say("That was too fast to be real. Press Try Again.");
+        applyState(r.state); finish(r.ms, true);
+      } catch (e) { if (!gone) { say("Could not reach the game server. Press Try Again."); } }
+    }
   };
 },
 
 boss() {
-  let number = rand(1, 100), left = 7, over = false;
+  let number = rand(1, 100), left = 7, over = false, S = null, busy = false, gone = false;
   panel("The Number Boss", `<p>Find my number from 1 to 100 in 7 tries.</p><h2 id="hearts" style="color:#ff5ca8"></h2>${FORM}<button onclick="show('boss')">Rematch</button>`);
   const hearts = () => { $("hearts").textContent = "♥ ".repeat(left); };
-  numberForm(n => {
-    if (over) return;
+  cleanup = () => { gone = true; };
+  if (srvOn()) rpc("game_start", { p_game: "boss" }).then(s => { if (!gone) S = s; }).catch(() => {});
+  const victory = () => { over = true; win("boss", 100, { noSrv: true }); offerShare("I defeated the Number Boss on Lucky Number Arcade! Can you?"); say("You defeated the Boss! +100 coins"); };
+  numberForm(async n => {
+    if (over || busy) return;
     if (!Number.isInteger(n) || n < 1 || n > 100) return say("Type a whole number from 1 to 100.");
-    if (n === number) { over = true; win("boss", 100); offerShare("I defeated the Number Boss on Lucky Number Arcade! Can you?"); return say("You defeated the Boss! +100 coins"); }
+    if (S) {
+      busy = true;
+      try {
+        const r = await rpc("guess_try", { p_session: S.id, p_n: n });
+        if (gone) return;
+        if (r.res === "correct") { applyState(r.state); victory(); }
+        else {
+          left = 7 - r.tries; hearts();
+          if (r.res === "lost") { over = true; say(`I win! My number was ${r.secret}.`); }
+          else say(r.res === "low" ? "Wrong! Go higher." : "Wrong! Go lower.");
+        }
+      } catch (e) { if (!gone) say(/too fast/.test(e.message) ? "Easy there. Give it a second between guesses." : "Could not reach the game server. Press Rematch."); }
+      busy = false;
+      return;
+    }
+    if (n === number) return victory();
     left--; hearts();
     if (!left) { over = true; return say(`I win! My number was ${number}.`); }
     say(n < number ? "Wrong! Go higher." : "Wrong! Go lower.");

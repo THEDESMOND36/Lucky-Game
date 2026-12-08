@@ -21,6 +21,7 @@ A free neon arcade of number games. Play it in your browser or download the Wind
 - Player of the Day, trending games and event banners
 - Shop with avatars, 12 themes, 7 backgrounds, 5 music tracks, titles and effects
 - Settings: sound, music, light or dark theme, reduced animations and a keyboard guide
+- Server-held points: once you join the leaderboard, the database decides your points. It judges Sneaky Number, the Number Boss and Reaction Rush itself, pays ranked Tic-Tac-Toe wins only for real finished games, and limits what the other games can earn
 
 ## Project layout
 - `web/` - the website (one `index.html`, plus `config.js` and the Supabase SQL files)
@@ -28,7 +29,7 @@ A free neon arcade of number games. Play it in your browser or download the Wind
 
 ## Run the website yourself
 1. Create a free Supabase project and turn on anonymous sign-ins (Authentication > Sign In / Providers).
-2. In the SQL Editor, run `web/supabase_all.sql`.
+2. In the SQL Editor, run `web/supabase_all.sql`. It is safe to run again after updates, and you must run it before you deploy a matching `index.html`.
 3. Put your project URL and publishable key in `web/config.js`.
 4. Deploy the `web` folder (for example on Vercel with Root Directory `web`).
 
