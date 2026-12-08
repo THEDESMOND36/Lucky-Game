@@ -257,6 +257,17 @@ html.light #nav button.on { color: var(--accent); }
 .hub { display: block; width: 100%; margin: 10px 0; text-align: left; }
 .hub small { display: block; margin: 4px 0 0; font-size: 13px; color: inherit; opacity: .85; }
 .tabs.cats button { font-size: 14px; padding: 7px 10px; }
+
+/* ---------- Shadow Walk ---------- */
+#shPad { display: flex; justify-content: center; margin: 6px 0; }
+#shPad button { min-width: 70px; font-size: 20px; user-select: none; }
+.shw { position: absolute; inset: 0; background: linear-gradient(#d4d4d4, #8a8a8a); overflow: hidden; }
+.shw i { position: absolute; left: 20%; bottom: 14px; width: 14px; height: 36px; background: #050505; border-radius: 6px 6px 2px 2px; animation: shwalk 2.6s linear infinite; }
+.shw i::before { content: ""; position: absolute; left: 3px; top: -10px; width: 12px; height: 12px; border-radius: 50%; background: #050505; }
+.shw i::after { content: ""; position: absolute; left: 9px; top: -6px; width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 5px #fff; }
+.shw b { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: #050505; }
+.shw u { position: absolute; bottom: 14px; width: 6px; height: 50px; background: #4a4a4a; animation: shtree 2.6s linear infinite; }
+@keyframes shwalk { to { left: 62%; } } @keyframes shtree { from { transform: translateX(160px); } to { transform: translateX(-60px); } }
 </style>
 </head>
 <body>
@@ -578,7 +589,7 @@ async function loadBoard(tab) {
 
 const NAV = [["menu", "\u{1F3E0}", "Home"], ["games", "\u{1F3AE}", "Games"], ["compete", "\u{1F3C6}", "Compete"], ["shop", "\u{1F6CD}\uFE0F", "Shop"], ["profile", "\u{1F464}", "Profile"], ["customize", "\u{1F3A8}", "Style"]];
 const SECTION = { menu: "menu", games: "games", guess: "games", snake: "games", ttt: "games", tttmode: "games", tttroom: "games", tttplay: "games", tttsearch: "games", tttranked: "games",
-  memory: "games", breaker: "games", whack: "games", reaction: "games", "2048": "games", quest: "games", boss: "games",
+  memory: "games", breaker: "games", whack: "games", reaction: "games", "2048": "games", shadow: "games", quest: "games", boss: "games",
   compete: "compete", board: "compete", tttrank: "compete", weekly: "compete", shop: "shop", profile: "profile", awards: "profile", customize: "customize", settings: "customize" };
 function buildNav() {
   $("nav").innerHTML = NAV.map(([id, icon, label]) => `<button data-s="${id}"><span>${icon}</span>${label}</button>`).join("");
@@ -624,11 +635,13 @@ const CARDS = {
     anim: `<div class="rc"><b class="rw">WAIT</b><b class="rt">TAP!</b></div>` },
   "2048": { c: "#ffa447", name: "2048", logo: "\u{1F522}",
     anim: `<div class="t48"><b>2</b><b>4</b><b>8</b><b>16</b></div>` },
+  shadow: { c: "#c9ced6", name: "Shadow Walk", logo: "\u{1F332}",
+    anim: `<div class="shw"><u style="left:30%"></u><u style="left:60%;animation-delay:-1.3s"></u><i></i><b></b></div>` },
   quest: { c: "#ff7ad9", name: "Number Quest", logo: "\u2694\uFE0F",
     anim: `<div class="qst"><b>\u2694\uFE0F</b><i>7</i></div>` },
   boss: { c: "#ff5c5c", name: "Number Boss", logo: "\u{1F479}", anim: `<div class="eyes"><i></i><i></i></div>` }
 };
-const GAME_CAT = { guess: "puzzle", "2048": "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
+const GAME_CAT = { guess: "puzzle", "2048": "puzzle", shadow: "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
 function gameGrid(wins, cat = "all") {
   const card = id => {
     const k = CARDS[id];
@@ -1548,7 +1561,8 @@ settings() {
     <div class="row"><span>Tab / Shift+Tab</span><span style="margin-left:auto;text-align:right">Move between buttons</span></div>
     <div class="row"><span>Enter / Space</span><span style="margin-left:auto;text-align:right">Press the selected button</span></div>
     <div class="row"><span>Arrow keys or W A S D</span><span style="margin-left:auto;text-align:right">Steer the snake</span></div>
-    <div class="row"><span>Space</span><span style="margin-left:auto;text-align:right">Pause Snake</span></div>
+    <div class="row"><span>Space</span><span style="margin-left:auto;text-align:right">Pause Snake, or jump in Shadow Walk</span></div>
+    <div class="row"><span>R</span><span style="margin-left:auto;text-align:right">Restart the level (Shadow Walk)</span></div>
     <div class="row"><span>Enter</span><span style="margin-left:auto;text-align:right">Send your guess</span></div>
     <div class="row"><span>M</span><span style="margin-left:auto;text-align:right">Music on / off</span></div>
     <button onclick="show('menu')">Back</button>`);
@@ -2065,6 +2079,263 @@ quest() {
     offerShare("I saved the kingdom of Numeria in Number Quest on Lucky Number Arcade! Can you?");
   }
   map();
+},
+
+shadow() {
+  const VW = 560, VH = 320, CAMY = 130, G = 380;
+  const S = data.shadow = Object.assign({ unlocked: 0, done: false, cleared: [] }, data.shadow || {});
+  const ground = (x, w) => [x, G, w, 100];
+  const LEVELS = [
+    { name: "The Forest Path", w: 3300, start: 60, exit: 3200, cps: [900, 1900],
+      solids: [ground(0, 700), ground(790, 710), ground(1610, 1700), [2520, 330, 70, 50]],
+      spikes: [[1040, 366, 60], [2200, 366, 60]] },
+    { name: "Something Heavy", w: 3200, start: 60, exit: 3100, cps: [1500, 2400],
+      solids: [ground(0, 3200), [1200, 250, 160, 130], [2800, 300, 100, 80]],
+      boxes: [[600]], spikes: [[1700, 366, 70], [2150, 366, 70]], saws: [{ x: 2500, y: 362, r: 18 }] },
+    { name: "Weight of the World", w: 3500, start: 60, exit: 3420, cps: [1300, 2300],
+      solids: [ground(0, 1150), ground(1250, 2250)],
+      boxes: [[400], [2450]], plates: [{ id: "a", x: 1000, w: 56 }, { id: "b", x: 2850, w: 56 }],
+      gates: [{ x: 1450, plate: "a" }, { x: 3150, plate: "b" }],
+      saws: [{ x: 2000, y: 362, r: 18, ax: 150, per: 3 }] },
+    { name: "The Long Crossing", w: 3700, start: 60, exit: 3600, cps: [1300, 2200],
+      solids: [ground(0, 800), ground(1250, 2450)],
+      movers: [{ x0: 810, x1: 1130, y: 380, w: 110, h: 16, per: 6 }],
+      saws: [{ x: 1020, y: 330, r: 16, ay: 45, per: 2.2 }],
+      boxes: [[1400]], plates: [{ id: "a", x: 1900, w: 56 }], gates: [{ x: 2100, plate: "a" }],
+      spikes: [[2300, 366, 120], [2600, 366, 60]] },
+    { name: "The Dark Behind You", w: 4400, start: 60, exit: 4300, cps: [1250, 2450, 3400], chase: 105,
+      solids: [ground(0, 600), ground(700, 500), ground(1300, 400), ground(1800, 500), ground(2420, 1980), [3300, 330, 60, 50], [3800, 320, 70, 60]],
+      spikes: [[900, 366, 70], [1500, 366, 60], [2000, 366, 60], [2700, 366, 70], [3100, 366, 100], [3500, 366, 60]] }
+  ];
+  panel("Shadow Walk", `<p>A quiet walk through a dark forest. Move with &larr; &rarr; or A D, jump with Space or W. Push boxes by walking into them.</p>
+    <canvas id="sh" width="${VW}" height="${VH}" style="width:100%;height:auto;border-radius:8px;background:#222;touch-action:none;display:block"></canvas>
+    <div id="shPad"><button id="shL" aria-label="Left">&#9664;</button><button id="shR" aria-label="Right">&#9654;</button><button id="shJ" class="g">Jump</button></div>
+    <div id="shMenu"></div><p id="msg"></p>
+    <button id="shReset" class="y">Restart level (R)</button><button onclick="show('menu')">Back</button>
+    <small>Touch the glowing lamps to set a checkpoint. Spikes, saws, pits and the dark are deadly.</small>`);
+  const cv = $("sh"), ctx = cv.getContext("2d");
+  const keyState = { l: false, r: false, j: false };
+  let mode = "menu", li = 0, L = null, raf = 0, last = 0, acc = 0, t = 0, cam = 0, deaths = 0, cp = 0, dying = 0, titleT = 0, wall = 0, levelTime = 0, shake = 0;
+  let p, boxes, statics, movers, plates, gates, fog = [];
+  // ---- deterministic scenery ----
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const trunks = Array.from({ length: 70 }, () => ({ x: rnd() * 5200, h: 120 + rnd() * 170, w: 5 + rnd() * 9, b: rnd() }));
+  const hills = Array.from({ length: 40 }, (_, i) => ({ x: i * 160, h: 60 + rnd() * 90 }));
+  fog = Array.from({ length: 7 }, () => ({ x: rnd() * VW, y: 120 + rnd() * 160, r: 120 + rnd() * 120, v: 4 + rnd() * 8 }));
+  const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  function load(i) {
+    li = i; L = LEVELS[i]; mode = "play"; deaths = 0; levelTime = 0; titleT = 2.4;
+    statics = L.solids.map(r => ({ x: r[0], y: r[1], w: r[2], h: r[3] }));
+    movers = (L.movers || []).map(m => ({ ...m, x: m.x0, dx: 0, w: m.w, h: m.h }));
+    gates = (L.gates || []).map(g => ({ x: g.x, y0: 180, w: 22, h: 200, plate: g.plate, o: 0 }));
+    plates = (L.plates || []).map(pl => ({ id: pl.id, x: pl.x, y: 372, w: pl.w, h: 8, on: false }));
+    cp = L.start; spawn(); $("shMenu").innerHTML = ""; $("shReset").style.display = ""; say("");
+  }
+  function spawn() {
+    p = { x: cp, y: G - 34 - 1, w: 16, h: 34, vx: 0, vy: 0, ground: null, face: 1, coyote: 0, buf: 0, pushing: false, run: 0 };
+    boxes = (L.boxes || []).map(b => ({ x: b[0], y: G - 36, w: 36, h: 36, vy: 0 }));
+    wall = L.chase ? cp - 380 : -9999; dying = 0; keyState.j = false;
+  }
+  function die() { if (dying) return; dying = .0001; shake = .25; Sound.play("click"); }
+  const gateRect = g => ({ x: g.x, y: g.y0 - g.h * g.o, w: g.w, h: g.h });
+  function moveX(b, dx, list) {
+    b.x += dx;
+    for (const s of list) if (overlap(b, s)) { b.x = dx > 0 ? s.x - b.w : s.x + s.w; return true; }
+    return false;
+  }
+  function moveY(b, dy, list) {
+    b.y += dy; b.ground = null;
+    for (const s of list) if (overlap(b, s)) {
+      if (dy > 0) { b.y = s.y - b.h; b.vy = 0; b.ground = s; } else if (dy < 0) { b.y = s.y + s.h; b.vy = 0; }
+    }
+  }
+  function step(dt) {
+    t += dt;
+    if (mode !== "play") return;
+    if (titleT > 0) titleT -= dt;
+    if (dying) { dying += dt; if (dying > .9) { deaths++; spawn(); } return; }
+    levelTime += dt;
+    // movers
+    movers.forEach(m => { const nx = m.x0 + (m.x1 - m.x0) * (0.5 - 0.5 * Math.cos(t * 2 * Math.PI / m.per)); m.dx = nx - m.x; m.x = nx; });
+    // plates and gates
+    plates.forEach(pl => { pl.on = overlap(pl, p) || boxes.some(b => overlap(pl, b)); });
+    gates.forEach(g => { const open = plates.find(pl => pl.id === g.plate); g.o += ((open && open.on ? 1 : 0) - g.o) * Math.min(1, dt * 3); if (Math.abs(g.o - (open && open.on ? 1 : 0)) < .01) g.o = open && open.on ? 1 : 0; });
+    const fixedSolids = [...statics, ...gates.map(gateRect), ...movers];
+    // boxes fall
+    boxes.forEach(b => { b.vy = Math.min(900, b.vy + 1800 * dt); moveY(b, b.vy * dt, [...fixedSolids, ...boxes.filter(o => o !== b)]); });
+    // input
+    const dir = (keyState.r ? 1 : 0) - (keyState.l ? 1 : 0);
+    if (dir) p.face = dir;
+    const target = dir * (p.pushing ? 92 : 190);
+    p.vx += (target - p.vx) * Math.min(1, 14 * dt);
+    if (Math.abs(p.vx) < 4 && !dir) p.vx = 0;
+    p.coyote = p.ground ? .1 : p.coyote - dt; p.buf -= dt;
+    if (keyState.j && !p.jumpHeld) { p.buf = .12; p.jumpHeld = true; }
+    if (!keyState.j) p.jumpHeld = false;
+    if (p.buf > 0 && p.coyote > 0) { p.vy = -640; p.buf = 0; p.coyote = 0; p.ground = null; }
+    p.vy = Math.min(900, p.vy + 1800 * dt * (p.vy < 0 && !keyState.j ? 2.2 : 1));
+    // carried by a moving platform
+    if (p.ground && p.ground.dx) p.x += p.ground.dx;
+    // horizontal move: solid world first, then boxes get pushed
+    p.pushing = false;
+    const dx = p.vx * dt;
+    moveX(p, dx, fixedSolids);
+    for (const b of boxes) if (overlap(p, b)) {
+      const push = dx > 0 ? p.x + p.w - b.x : dx < 0 ? p.x - (b.x + b.w) : 0;
+      if (push) {
+        const old = b.x, blocked = moveX(b, push, [...fixedSolids, ...boxes.filter(o => o !== b)]);
+        if (blocked || Math.abs(b.x - old - push) > .01) { b.x = old; p.x = dx > 0 ? b.x - p.w : b.x + b.w; }
+        else p.pushing = true;
+      } else p.x = p.x < b.x ? b.x - p.w : b.x + b.w;
+    }
+    if (p.x < 0) p.x = 0;
+    moveY(p, p.vy * dt, [...fixedSolids, ...boxes]);
+    p.run += Math.abs(p.vx) * dt * .09;
+    // checkpoints
+    L.cps.forEach(c => { if (p.x > c && c > cp) { cp = c; Sound.play("ding"); notify("Checkpoint"); } });
+    // hazards
+    const hit = { x: p.x + 3, y: p.y + 3, w: p.w - 6, h: p.h - 5 };
+    if (p.y > 520) die();
+    (L.spikes || []).forEach(s => { if (overlap(hit, { x: s[0], y: s[1], w: s[2], h: 14 })) die(); });
+    (L.saws || []).forEach(s => {
+      const c = sawPos(s), cx = Math.max(hit.x, Math.min(c.x, hit.x + hit.w)), cy = Math.max(hit.y, Math.min(c.y, hit.y + hit.h));
+      if ((cx - c.x) ** 2 + (cy - c.y) ** 2 < s.r * s.r) die();
+    });
+    if (L.chase) { wall += L.chase * dt; if (wall + 20 > p.x) die(); }
+    if (p.x > L.exit) finishLevel();
+  }
+  const sawPos = s => ({ x: s.x + (s.ax || 0) * Math.sin(t * 2 * Math.PI / (s.per || 3)), y: s.y + (s.ay || 0) * Math.sin(t * 2 * Math.PI / (s.per || 3)) });
+  function finishLevel() {
+    mode = "clear"; Sound.play("win");
+    const first = !S.cleared.includes(li);
+    if (first) { S.cleared.push(li); win("shadow", 10); }
+    S.unlocked = Math.max(S.unlocked, li + 1); save();
+    if (li === LEVELS.length - 1) {
+      const reward = S.done ? 15 : 120; S.done = true; win("shadow", reward); unlock("first_win");
+      report("shadow", { deaths, time: Math.round(levelTime) }); save();
+      showMenu(`You made it out of the dark! +${reward} coins. Thank you for playing.`);
+      offerShare("I escaped the dark in Shadow Walk on Lucky Number Arcade! Can you?");
+    } else setTimeout(() => { if (mode === "clear") load(li + 1); }, 1400);
+  }
+  function showMenu(note) {
+    mode = "menu"; $("shReset").style.display = "none";
+    $("shMenu").innerHTML = `${LEVELS.map((l, i) => `<button class="${i <= S.unlocked ? "y" : ""}" data-l="${i}"${i > S.unlocked ? " disabled" : ""}>${i < S.unlocked ? "✔ " : ""}${i + 1}. ${l.name}</button>`).join("")}`;
+    app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { const o = $("shareBox"); if (o) o.remove(); load(Number(b.dataset.l)); });
+    say(note || "Choose a level.");
+  }
+  // ---- drawing ----
+  function draw() {
+    const W = VW, H = VH, c = ctx;
+    c.save();
+    if (shake > 0) c.translate((Math.random() - .5) * 8 * shake * 4, (Math.random() - .5) * 8 * shake * 4);
+    // sky
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#d4d4d4"); g.addColorStop(.55, "#9a9a9a"); g.addColorStop(1, "#5c5c5c");
+    c.fillStyle = g; c.fillRect(-10, -10, W + 20, H + 20);
+    const sun = c.createRadialGradient(W * .72, 70, 4, W * .72, 70, 150); sun.addColorStop(0, "rgba(255,255,255,.9)"); sun.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = sun; c.fillRect(0, 0, W, H);
+    // far hills
+    c.fillStyle = "#8d8d8d"; c.beginPath(); c.moveTo(-10, H);
+    for (let x = -10; x <= W + 10; x += 20) { const wx = x + cam * .12, h = 70 + Math.sin(wx * .011) * 32 + Math.sin(wx * .027) * 16; c.lineTo(x, 250 - h * .5); }
+    c.lineTo(W + 10, H); c.fill();
+    // trees (two depths)
+    [[.35, "#6c6c6c", .7], [.6, "#444", 1]].forEach(([par, col, sc]) => {
+      c.fillStyle = col;
+      trunks.forEach(tr => {
+        const x = tr.x * 0.9 - cam * par; const xx = ((x % 5000) + 5000) % 5000 - 200;
+        if (xx < -40 || xx > W + 40) return;
+        const th = tr.h * sc, base = 262 + (1 - sc) * 8;
+        c.fillRect(xx, base - th, tr.w * sc, th);
+        c.beginPath(); c.ellipse(xx + tr.w * sc / 2, base - th, 26 * sc + tr.b * 12, 20 * sc + tr.b * 14, 0, 0, 7); c.fill();
+      });
+    });
+    // world
+    c.save(); c.translate(-cam, -CAMY);
+    c.fillStyle = "#0b0b0b";
+    const drawSolid = s => {
+      c.fillRect(s.x, s.y, s.w, s.h);
+      // grass blades along the top
+      c.strokeStyle = "#0b0b0b"; c.lineWidth = 1.5; c.beginPath();
+      for (let x = Math.max(s.x, cam - 10); x < Math.min(s.x + s.w, cam + W + 10); x += 6) { const h = 3 + ((x * 7.13) % 5); c.moveTo(x, s.y + 1); c.lineTo(x + ((x * 3.7) % 3) - 1, s.y - h); }
+      c.stroke();
+    };
+    statics.forEach(drawSolid);
+    gates.forEach(gt => { const r = gateRect(gt); c.fillStyle = "#0b0b0b"; c.fillRect(r.x, r.y, r.w, r.h); c.fillStyle = "#2a2a2a"; for (let y = r.y + 8; y < r.y + r.h; y += 16) c.fillRect(r.x + 3, y, r.w - 6, 2); });
+    movers.forEach(m => { c.fillStyle = "#0b0b0b"; c.fillRect(m.x, m.y, m.w, m.h); c.fillRect(m.x + m.w / 2 - 2, m.y + m.h, 4, 40); });
+    plates.forEach(pl => { c.fillStyle = pl.on ? "#2a2a2a" : "#0b0b0b"; c.fillRect(pl.x, pl.y + (pl.on ? 3 : 0), pl.w, pl.h - (pl.on ? 3 : 0)); });
+    boxes.forEach(b => { c.fillStyle = "#0b0b0b"; c.fillRect(b.x, b.y, b.w, b.h); c.strokeStyle = "#3a3a3a"; c.lineWidth = 2; c.strokeRect(b.x + 4, b.y + 4, b.w - 8, b.h - 8); c.beginPath(); c.moveTo(b.x + 4, b.y + 4); c.lineTo(b.x + b.w - 4, b.y + b.h - 4); c.stroke(); });
+    // spikes
+    c.fillStyle = "#0b0b0b";
+    (L.spikes || []).forEach(s => { c.beginPath(); for (let x = s[0]; x < s[0] + s[2]; x += 10) { c.moveTo(x, s[1] + 14); c.lineTo(x + 5, s[1]); c.lineTo(x + 10, s[1] + 14); } c.fill(); });
+    // saws
+    (L.saws || []).forEach(s => {
+      const q = sawPos(s); c.save(); c.translate(q.x, q.y); c.rotate(t * 9); c.fillStyle = "#0b0b0b"; c.beginPath();
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, r = i % 2 ? s.r : s.r * .72; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.fill(); c.restore();
+      if (s.ay) { c.strokeStyle = "rgba(0,0,0,.5)"; c.lineWidth = 2; c.beginPath(); c.moveTo(q.x, -40); c.lineTo(q.x, q.y); c.stroke(); }
+    });
+    // checkpoint lamps
+    L.cps.forEach(x => { const on = cp >= x; c.fillStyle = "#0b0b0b"; c.fillRect(x - 2, G - 54, 4, 54);
+      const gl = c.createRadialGradient(x, G - 58, 1, x, G - 58, on ? 46 : 20); gl.addColorStop(0, on ? "rgba(255,240,170,.95)" : "rgba(255,255,255,.35)"); gl.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = gl; c.fillRect(x - 50, G - 110, 100, 100); c.fillStyle = on ? "#fff6c8" : "#cfcfcf"; c.beginPath(); c.arc(x, G - 58, 4, 0, 7); c.fill(); });
+    // exit
+    { const x = L.exit + 40, gl = c.createRadialGradient(x, G - 40, 4, x, G - 40, 90); gl.addColorStop(0, "rgba(255,255,255,1)"); gl.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = gl; c.fillRect(x - 100, G - 140, 200, 200); }
+    // chase wall
+    if (L.chase) { c.fillStyle = "#050505"; c.beginPath(); c.moveTo(wall - 700, -200); c.lineTo(wall, -200);
+      for (let y = -200; y < 520; y += 24) c.lineTo(wall + 10 + Math.sin(y * .3 + t * 6) * 14, y); c.lineTo(wall - 700, 520); c.fill();
+      c.fillStyle = "#fff"; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(wall + 6 + (i % 2) * 8, 150 + i * 38, 2.2, 0, 7); c.fill(); } }
+    // player
+    if (mode !== "menu" && p) {
+      const alpha = dying ? Math.max(0, 1 - dying * 1.4) : 1; c.globalAlpha = alpha;
+      c.save(); c.translate(p.x + p.w / 2, p.y + p.h); c.scale(p.face, 1);
+      c.fillStyle = "#050505";
+      const sw = p.ground ? Math.sin(p.run) * 7 : 5;
+      c.fillRect(-4, -14, 3.5, 14 + (p.ground ? Math.abs(Math.sin(p.run)) * -2 : 0));       // legs
+      c.save(); c.translate(0, -14); c.rotate(sw * .03); c.fillRect(0, 0, 3.5, 14); c.restore();
+      c.beginPath(); c.moveTo(-6, -14); c.lineTo(-5, -28); c.quadraticCurveTo(0, -31, 5, -28); c.lineTo(6, -14); c.fill();           // torso
+      c.beginPath(); c.arc(1, -33, 6, 0, 7); c.fill();                                                                               // head
+      c.fillRect(2, -29, 8 + (p.pushing ? 3 : 0) + sw * .15, 3);                                                                     // arm
+      c.fillStyle = "#fff"; c.shadowColor = "#fff"; c.shadowBlur = 6; c.beginPath(); c.arc(3.5, -34, 1.4, 0, 7); c.arc(-0.5, -34, 1.2, 0, 7); c.fill(); c.shadowBlur = 0;
+      c.restore(); c.globalAlpha = 1;
+    }
+    c.restore();
+    // fog, vignette, grain
+    fog.forEach(f => { const gr = c.createRadialGradient(f.x, f.y, 4, f.x, f.y, f.r); gr.addColorStop(0, "rgba(220,220,220,.16)"); gr.addColorStop(1, "rgba(220,220,220,0)"); c.fillStyle = gr; c.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2); });
+    const vg = c.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, W * .65); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.72)"); c.fillStyle = vg; c.fillRect(0, 0, W, H);
+    c.fillStyle = "rgba(255,255,255,.08)"; for (let i = 0; i < 70; i++) c.fillRect(Math.random() * W, Math.random() * H, 1, 1);
+    if (dying) { c.fillStyle = `rgba(0,0,0,${Math.min(1, dying * 1.2)})`; c.fillRect(0, 0, W, H); }
+    if (mode === "clear") { c.fillStyle = "rgba(0,0,0,.55)"; c.fillRect(0, 0, W, H); }
+    if (mode === "play" && titleT > 0 || mode === "clear") {
+      c.fillStyle = `rgba(255,255,255,${mode === "clear" ? .9 : Math.min(1, titleT)})`; c.textAlign = "center"; c.font = "bold 26px Georgia, serif";
+      c.fillText(mode === "clear" ? "..." : L.name, W / 2, H / 2 - 6); c.font = "14px Georgia, serif"; c.fillText(mode === "clear" ? "" : `Level ${li + 1} of ${LEVELS.length}`, W / 2, H / 2 + 18);
+    }
+    if (mode === "menu") { c.fillStyle = "rgba(0,0,0,.45)"; c.fillRect(0, 0, W, H); c.fillStyle = "#fff"; c.textAlign = "center"; c.font = "bold 34px Georgia, serif"; c.fillText("SHADOW WALK", W / 2, H / 2); }
+    c.restore();
+  }
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; acc += dt;
+    while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; }
+    if (shake > 0) shake -= dt;
+    fog.forEach(f => { f.x += f.v * dt; if (f.x - f.r > VW) f.x = -f.r; });
+    if (mode === "play" || mode === "clear") cam += ((Math.max(0, Math.min(L.w - VW, p.x - 220))) - cam) * Math.min(1, dt * 6);
+    else cam = (t * 20) % 400;
+    if (mode === "menu") { L = L || LEVELS[0]; if (!statics) load(0), mode = "menu"; }
+    if (!document.hidden) draw();
+  }
+  // ---- input ----
+  const KEYMAP = { ArrowLeft: "l", a: "l", A: "l", ArrowRight: "r", d: "r", D: "r", ArrowUp: "j", w: "j", W: "j", " ": "j" };
+  const onDown = e => { const k = KEYMAP[e.key]; if (e.key === "r" || e.key === "R") { if (mode === "play") load(li); return; } if (!k) return; e.preventDefault(); keyState[k] = true; };
+  const onUp = e => { const k = KEYMAP[e.key]; if (k) keyState[k] = false; };
+  document.addEventListener("keydown", onDown); document.addEventListener("keyup", onUp);
+  [["shL", "l"], ["shR", "r"], ["shJ", "j"]].forEach(([id, k]) => {
+    const b = $(id); b.style.touchAction = "none"; b.style.margin = "4px";
+    b.onpointerdown = e => { e.preventDefault(); keyState[k] = true; Sound.unlock(); }; ["onpointerup", "onpointerleave", "onpointercancel"].forEach(ev => b[ev] = () => { keyState[k] = false; });
+  });
+  $("shReset").onclick = () => { if (mode === "play") load(li); };
+  cleanup = () => { cancelAnimationFrame(raf); document.removeEventListener("keydown", onDown); document.removeEventListener("keyup", onUp); };
+  load(0); showMenu(S.unlocked ? "Welcome back. Choose a level." : "Choose a level to begin."); mode = "menu";
+  if (window.__t) window.__t.sh = { get p() { return p; }, get boxes() { return boxes; }, get mode() { return mode; }, get deaths() { return deaths; }, get gates() { return gates; }, get plates() { return plates; }, load, keyState, get cp() { return cp; }, get li() { return li; }, LEVELS, get cam() { return cam; } };
+  raf = requestAnimationFrame(frame);
 },
 
 whack() {
