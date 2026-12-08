@@ -1,0 +1,5 @@
+User -agent: *
+Allow: /
+
+Sitemap:
+https://lucky-game-web.vercel.app/sitemap.xml
