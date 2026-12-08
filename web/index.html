@@ -647,7 +647,7 @@ function gameGrid(wins, cat = "all") {
     const k = CARDS[id];
     return `<button class="gcard" style="--c:${k.c}" onclick="show('${id}')"><div class="stage"><div class="logo">${k.logo}</div><div class="anim">${k.anim}</div></div><div class="gname">${k.name}</div></button>`;
   };
-  const ids = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "quest"].filter(id => cat === "all" || GAME_CAT[id] === cat);
+  const ids = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "shadow", "quest"].filter(id => cat === "all" || GAME_CAT[id] === cat);
   const showBoss = cat === "all" || cat === "story";
   const boss = !showBoss ? "" : bossOpen() ? card("boss")
     : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage"><div class="logo">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
