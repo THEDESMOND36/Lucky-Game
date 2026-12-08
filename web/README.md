@@ -1,0 +1,48 @@
+# Lucky Number Arcade
+
+A free neon arcade of number games. Play it in your browser or download the Windows app.
+
+**Play online:** https://lucky-game-web.vercel.app
+
+## Games
+- **Sneaky Number** - guess a number that moves after every 3 wrong guesses
+- **Number Snake** - eat the numbers in order
+- **Vanishing Tic-Tac-Toe** - each player keeps only 3 marks. Play the computer, a friend on one device, a friend with a room code, or ranked online matches
+- **Memory Match**, **Brick Breaker**, **Whack-a-Mole**, **Reaction Rush**
+- **2048** - classic and a hard mode with stone blocks
+- **Shadow Walk** - a quiet black-and-white puzzle platformer in 5 levels
+- **Number Quest** - a funny number-guessing adventure, chapter 1
+- **Number Boss** - unlocked after winning the first three games
+
+## Website features
+- Daily challenges, streaks and achievements
+- Global leaderboard and a separate ranked Tic-Tac-Toe rating
+- Weekly tournament with weekly challenges, champions and badges
+- Player of the Day, trending games and event banners
+- Shop with avatars, 12 themes, 7 backgrounds, 5 music tracks, titles and effects
+- Settings: sound, music, light or dark theme, reduced animations and a keyboard guide
+
+## Project layout
+- `web/` - the website (one `index.html`, plus `config.js` and the Supabase SQL files)
+- `main.py` and the other `.py` files - the Windows desktop app (Python and Tkinter)
+
+## Run the website yourself
+1. Create a free Supabase project and turn on anonymous sign-ins (Authentication > Sign In / Providers).
+2. In the SQL Editor, run `web/supabase_all.sql`.
+3. Put your project URL and publishable key in `web/config.js`.
+4. Deploy the `web` folder (for example on Vercel with Root Directory `web`).
+
+`web/supabase_cleanup.sql` helps you remove test accounts before launch.
+
+## Run the desktop app
+You need Python 3 with Tkinter. No other packages are required.
+
+    python main.py
+
+To build a Windows exe, double-click `build.bat`. The game appears in the `dist` folder.
+
+## License
+See the `LICENSE` file. The game may not be sold or redistributed for payment.
+
+## Credits
+Built with help from Claude (AI).
