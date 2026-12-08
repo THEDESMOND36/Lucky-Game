@@ -436,6 +436,8 @@ end $$;
 --   * Sneaky Number and Number Boss: the database holds the secret number and judges every guess.
 --   * Reaction Rush: the database times the tap.
 --   * Ranked Tic-Tac-Toe: the database pays a win only if the game really finished with your win.
+--   * Memory Match: the database holds the card layout and judges every flip.
+--   * 2048: the database replays your moves and works out the real score itself.
 --   * Other games: the browser reports a result, and the database limits how much can be earned.
 --   * Daily / weekly challenges and streaks: the database checks there is matching proof in the points log.
 -- Everyone also has a daily cap (800) and a weekly cap (3000).
@@ -448,6 +450,9 @@ create table if not exists public.balances (
   reaction_best int check (reaction_best between 1 and 10000),
   updated_at timestamptz not null default now()
 );
+alter table public.balances add column if not exists memory_best int check (memory_best between 8 and 1000);
+alter table public.balances add column if not exists g2048_best int not null default 0 check (g2048_best between 0 and 1000000);
+alter table public.balances add column if not exists g2048h_best int not null default 0 check (g2048h_best between 0 and 1000000);
 
 create table if not exists public.point_log (
   id bigserial primary key,
@@ -474,6 +479,15 @@ create table if not exists public.game_sessions (
   ready_at timestamptz,
   status text not null default 'open'
 );
+alter table public.game_sessions add column if not exists seed bigint;
+alter table public.game_sessions add column if not exists deck int[];
+alter table public.game_sessions add column if not exists open_card int;
+alter table public.game_sessions add column if not exists matched int[] not null default '{}';
+alter table public.game_sessions add column if not exists moves int not null default 0;
+alter table public.game_sessions add column if not exists peeked boolean not null default false;
+alter table public.game_sessions add column if not exists last_at timestamptz;
+alter table public.game_sessions add column if not exists score int;
+alter table public.game_sessions add column if not exists top int;
 create index if not exists game_sessions_user on public.game_sessions (user_id, game, started_at);
 
 create table if not exists public.game_buckets (
@@ -492,9 +506,11 @@ revoke all on public.balances, public.point_log, public.game_sessions, public.ga
 revoke all on sequence public.point_log_id_seq from anon, authenticated;
 
 -- players that already exist keep the points they have now
-insert into public.balances (user_id, points, guess_best, reaction_best)
-  select id, least(points, 100000), guess_best, reaction_best from public.players
+insert into public.balances (user_id, points, guess_best, reaction_best, memory_best, g2048_best, g2048h_best)
+  select id, least(points, 100000), guess_best, reaction_best, memory_best, coalesce(g2048_best, 0), coalesce(g2048h_best, 0) from public.players
   on conflict (user_id) do nothing;
+update public.balances b set memory_best = p.memory_best, g2048_best = coalesce(p.g2048_best, 0), g2048h_best = coalesce(p.g2048h_best, 0)
+  from public.players p where p.id = b.user_id and b.memory_best is null and b.g2048_best = 0 and b.g2048h_best = 0;
 
 -- ---------- the leaderboard row always shows the server's numbers, whatever the browser sends ----------
 create or replace function public._players_server_fields() returns trigger
@@ -505,6 +521,9 @@ begin
   new.points := coalesce(b.points, 0);
   new.guess_best := b.guess_best;
   new.reaction_best := b.reaction_best;
+  new.memory_best := b.memory_best;
+  new.g2048_best := coalesce(b.g2048_best, 0);
+  new.g2048h_best := coalesce(b.g2048h_best, 0);
   return new;
 end $$;
 drop trigger if exists players_server_fields on public.players;
@@ -553,24 +572,27 @@ begin
   return g;
 end $$;
 
--- same, with a separate daily limit for one game
-create or replace function public._grant_game(p_uid uuid, p_kind text, p_amount int, p_day_cap int, p_score int default null) returns int
+-- same, with a separate daily limit for one game (and an optional once-only reference)
+drop function if exists public._grant_game(uuid, text, int, int, int);
+create or replace function public._grant_game(p_uid uuid, p_kind text, p_amount int, p_day_cap int, p_score int default null, p_ref text default null) returns int
 language plpgsql security definer set search_path = public as $$
 declare used int;
 begin
   select coalesce(sum(amount), 0) into used from public.point_log
     where user_id = p_uid and kind = p_kind and at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc';
-  return public._grant(p_uid, p_kind, null, least(p_amount, p_day_cap - used), p_score);
+  return public._grant(p_uid, p_kind, p_ref, least(p_amount, p_day_cap - used), p_score);
 end $$;
 
+-- records a personal best the server has verified (lower is better for guess, reaction, memory)
 create or replace function public._set_best(p_uid uuid, p_col text, p_value int) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   insert into public.balances (user_id) values (p_uid) on conflict (user_id) do nothing;
-  if p_col = 'guess' then
-    update public.balances set guess_best = least(coalesce(guess_best, p_value), p_value) where user_id = p_uid;
-  else
-    update public.balances set reaction_best = least(coalesce(reaction_best, p_value), p_value) where user_id = p_uid;
+  if p_col = 'guess' then update public.balances set guess_best = least(coalesce(guess_best, p_value), p_value) where user_id = p_uid;
+  elsif p_col = 'reaction' then update public.balances set reaction_best = least(coalesce(reaction_best, p_value), p_value) where user_id = p_uid;
+  elsif p_col = 'memory' then update public.balances set memory_best = least(coalesce(memory_best, p_value), p_value) where user_id = p_uid;
+  elsif p_col = 'g2048' then update public.balances set g2048_best = greatest(g2048_best, least(p_value, 1000000)) where user_id = p_uid;
+  elsif p_col = 'g2048h' then update public.balances set g2048h_best = greatest(g2048h_best, least(p_value, 1000000)) where user_id = p_uid;
   end if;
   update public.players set name = name where id = p_uid;
 end $$;
@@ -590,8 +612,8 @@ declare
   b public.game_buckets; tokens numeric; amt int; got int;
 begin
   select m, r, c into max_award, refill, day_cap from (values
-    ('ttt', 20, 1.0, 200), ('memory', 40, 1.0, 200), ('breaker', 50, 1.0, 200), ('whack', 35, 1.0, 200),
-    ('snake', 150, 2.0, 300), ('2048', 120, 1.0, 300), ('quest', 150, 0.5, 170), ('shadow', 130, 0.3, 300)
+    ('ttt', 20, 1.0, 200), ('breaker', 50, 1.0, 200), ('whack', 35, 1.0, 200),
+    ('snake', 150, 2.0, 300), ('quest', 150, 0.5, 170), ('shadow', 130, 0.3, 300)
   ) v(g, m, r, c) where g = p_game;
   if max_award is null then raise exception 'unknown game'; end if;
   perform pg_advisory_xact_lock(hashtext(uid::text || p_game));
@@ -611,7 +633,7 @@ create or replace function public.game_start(p_game text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare uid uuid := public._uid(); s public.game_sessions; delay int;
 begin
-  if p_game not in ('guess', 'boss', 'reaction') then raise exception 'unknown game'; end if;
+  if p_game not in ('guess', 'boss', 'reaction', 'memory', 'g2048', 'g2048h') then raise exception 'unknown game'; end if;
   if (select count(*) from public.game_sessions where user_id = uid and started_at > now() - interval '1 minute') > 40 then
     raise exception 'slow down';
   end if;
@@ -621,11 +643,17 @@ begin
     insert into public.game_sessions (user_id, game, secret, lo, hi) values (uid, p_game, 1 + floor(random() * 50)::int, 1, 50) returning * into s;
   elsif p_game = 'boss' then
     insert into public.game_sessions (user_id, game, secret, lo, hi) values (uid, p_game, 1 + floor(random() * 100)::int, 1, 100) returning * into s;
+  elsif p_game = 'memory' then
+    insert into public.game_sessions (user_id, game, deck, last_at)
+      values (uid, p_game, (select array_agg(v order by random()) from (select generate_series(1, 8) v union all select generate_series(1, 8)) q), clock_timestamp())
+      returning * into s;
+  elsif p_game in ('g2048', 'g2048h') then
+    insert into public.game_sessions (user_id, game, seed) values (uid, p_game, 1 + floor(random() * 2147483646)::bigint) returning * into s;
   else
     delay := 1500 + floor(random() * 2500)::int;
     insert into public.game_sessions (user_id, game, go_at) values (uid, p_game, clock_timestamp() + delay * interval '1 millisecond') returning * into s;
   end if;
-  return jsonb_build_object('id', s.id, 'delay_ms', delay, 'lo', s.lo, 'hi', s.hi);
+  return jsonb_build_object('id', s.id, 'delay_ms', delay, 'lo', s.lo, 'hi', s.hi, 'seed', s.seed);
 end $$;
 
 -- One guess in Sneaky Number (1-50, the number moves after every 3 wrong guesses) or the Number Boss (1-100, 7 tries).
@@ -713,6 +741,164 @@ begin
   return jsonb_build_object('ms', ms, 'granted', got, 'state', public._state(uid));
 end $$;
 
+
+-- ---------- Memory Match: the database holds the card layout and judges every flip ----------
+create or replace function public.mem_flip(p_session uuid, p_i int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := public._uid(); s public.game_sessions; v int; first int; mv int; reward int; got int := 0; m int[];
+begin
+  select * into s from public.game_sessions where id = p_session and user_id = uid for update;
+  if not found or s.status <> 'open' or s.game <> 'memory' then raise exception 'no such game'; end if;
+  if p_i is null or p_i not between 0 and 15 or p_i = any(s.matched) or p_i = s.open_card then raise exception 'bad card'; end if;
+  if clock_timestamp() - coalesce(s.last_at, s.started_at) < interval '250 milliseconds' then raise exception 'too fast'; end if;
+  v := s.deck[p_i + 1];
+  if s.open_card is null then
+    update public.game_sessions set open_card = p_i, last_at = clock_timestamp() where id = s.id;
+    return jsonb_build_object('event', 'open', 'v', v);
+  end if;
+  first := s.open_card; mv := s.moves + 1;
+  if s.deck[first + 1] = v then
+    m := s.matched || array[first, p_i];
+    if array_length(m, 1) = 16 then
+      reward := greatest(10, 40 - mv);
+      update public.game_sessions set status = 'won', open_card = null, matched = m, moves = mv, last_at = clock_timestamp() where id = s.id;
+      got := public._grant_game(uid, 'memory', reward, 200, mv);
+      perform public._set_best(uid, 'memory', mv);
+      return jsonb_build_object('event', 'match', 'v', v, 'first', first, 'moves', mv, 'done', true, 'reward', reward,
+                                'granted', got, 'peeked', s.peeked, 'state', public._state(uid));
+    end if;
+    update public.game_sessions set open_card = null, matched = m, moves = mv, last_at = clock_timestamp() where id = s.id;
+    return jsonb_build_object('event', 'match', 'v', v, 'first', first, 'moves', mv, 'done', false);
+  end if;
+  update public.game_sessions set open_card = null, moves = mv, last_at = clock_timestamp() where id = s.id;
+  return jsonb_build_object('event', 'miss', 'v', v, 'first', first, 'moves', mv);
+end $$;
+
+-- the one-time peek shows every card
+create or replace function public.mem_peek(p_session uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := public._uid(); s public.game_sessions;
+begin
+  select * into s from public.game_sessions where id = p_session and user_id = uid for update;
+  if not found or s.status <> 'open' or s.game <> 'memory' or s.peeked then raise exception 'no peek'; end if;
+  update public.game_sessions set peeked = true where id = s.id;
+  return jsonb_build_object('deck', to_jsonb(s.deck));
+end $$;
+
+-- ---------- 2048: the database replays your moves ----------
+-- Tile spawns come from a shared random sequence that starts from a seed the database gives you,
+-- so the browser and the database build the identical game. The database replays every move and
+-- works out the real score and biggest tile itself.
+create or replace function public._g_slide(in_line int[], out out_line int[], out gained int)
+language plpgsql immutable as $$
+declare len int := array_length(in_line, 1); i int := 1; j int; k int; seg int[]; res int[];
+begin
+  out_line := in_line; gained := 0;
+  while i <= len loop
+    if out_line[i] = -1 then i := i + 1; continue; end if;
+    j := i; while j <= len and out_line[j] <> -1 loop j := j + 1; end loop;
+    seg := '{}'::int[];
+    for k in i..j - 1 loop if out_line[k] > 0 then seg := seg || out_line[k]; end if; end loop;
+    res := '{}'::int[]; k := 1;
+    while k <= coalesce(array_length(seg, 1), 0) loop
+      if k < array_length(seg, 1) and seg[k] = seg[k + 1] then res := res || (seg[k] * 2); gained := gained + seg[k] * 2; k := k + 2;
+      else res := res || seg[k]; k := k + 1; end if;
+    end loop;
+    while coalesce(array_length(res, 1), 0) < j - i loop res := res || 0; end loop;
+    for k in i..j - 1 loop out_line[k] := res[k - i + 1]; end loop;
+    i := j;
+  end loop;
+end $$;
+
+create or replace function public._g_move(p_board int[], p_n int, p_dir int, out new_board int[], out gained int, out changed boolean)
+language plpgsql immutable as $$
+declare i int; k int; line int[]; rev int[]; r record; idx int;
+begin
+  new_board := p_board; gained := 0; changed := false;
+  for i in 0..p_n - 1 loop
+    line := '{}'::int[];
+    for k in 0..p_n - 1 loop
+      idx := case when p_dir < 2 then i * p_n + k else k * p_n + i end;
+      line := line || new_board[idx + 1];
+    end loop;
+    if p_dir % 2 = 1 then
+      rev := '{}'::int[]; for k in reverse p_n..1 loop rev := rev || line[k]; end loop; line := rev;
+    end if;
+    select * into r from public._g_slide(line);
+    gained := gained + r.gained; line := r.out_line;
+    if p_dir % 2 = 1 then
+      rev := '{}'::int[]; for k in reverse p_n..1 loop rev := rev || line[k]; end loop; line := rev;
+    end if;
+    for k in 0..p_n - 1 loop
+      idx := case when p_dir < 2 then i * p_n + k else k * p_n + i end;
+      if new_board[idx + 1] <> line[k + 1] then changed := true; end if;
+      new_board[idx + 1] := line[k + 1];
+    end loop;
+  end loop;
+end $$;
+
+create or replace function public._g_spawn(p_board int[], p_x bigint, p_hard boolean, out new_board int[], out new_x bigint)
+language plpgsql immutable as $$
+declare e int[] := '{}'::int[]; i int;
+begin
+  new_board := p_board; new_x := p_x;
+  for i in 1..array_length(p_board, 1) loop if p_board[i] = 0 then e := e || i; end if; end loop;
+  if coalesce(array_length(e, 1), 0) = 0 then return; end if;
+  new_x := (new_x * 48271) % 2147483647;
+  i := e[1 + (new_x % array_length(e, 1))::int];
+  new_x := (new_x * 48271) % 2147483647;
+  new_board[i] := case when (new_x % 100) < (case when p_hard then 25 else 10 end) then 4 else 2 end;
+end $$;
+
+create or replace function public._g2048_replay(p_seed bigint, p_hard boolean, p_moves text, out score int, out top int, out valid boolean)
+language plpgsql immutable as $$
+declare n int := case when p_hard then 5 else 4 end; b int[]; x bigint := p_seed; e int[]; i int; k int; r record; d int;
+begin
+  b := array_fill(0, array[n * n]); score := 0; valid := true;
+  if p_hard then
+    for k in 1..2 loop
+      e := '{}'::int[]; for i in 1..n * n loop if b[i] = 0 then e := e || i; end if; end loop;
+      x := (x * 48271) % 2147483647;
+      b[e[1 + (x % array_length(e, 1))::int]] := -1;
+    end loop;
+  end if;
+  for k in 1..2 loop select * into r from public._g_spawn(b, x, p_hard); b := r.new_board; x := r.new_x; end loop;
+  for i in 1..length(p_moves) loop
+    d := substr(p_moves, i, 1)::int;
+    select * into r from public._g_move(b, n, d);
+    if not r.changed then valid := false; exit; end if;
+    b := r.new_board; score := score + r.gained;
+    select * into r from public._g_spawn(b, x, p_hard); b := r.new_board; x := r.new_x;
+  end loop;
+  select max(v) into top from unnest(b) v;
+end $$;
+
+-- Send the moves so far (the database can check a game while it is still running; send again as you go).
+-- Tile bonuses (512 / 1024 / 2048) are paid once per game. p_final closes the game.
+create or replace function public.g2048_submit(p_session uuid, p_moves text, p_final boolean default false) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := public._uid(); s public.game_sessions; r record; mult int; got int := 0; t record; hard boolean;
+begin
+  select * into s from public.game_sessions where id = p_session and user_id = uid for update;
+  if not found or s.status <> 'open' or s.game not in ('g2048', 'g2048h') then raise exception 'no such game'; end if;
+  hard := s.game = 'g2048h';
+  if p_moves is null or length(p_moves) > 8000 or p_moves !~ '^[0-3]*$' then raise exception 'bad moves'; end if;
+  if clock_timestamp() - s.started_at < length(p_moves) * interval '40 milliseconds' then raise exception 'too fast'; end if;
+  select * into r from public._g2048_replay(s.seed, hard, p_moves);
+  if not r.valid then
+    update public.game_sessions set status = 'invalid' where id = s.id;
+    return jsonb_build_object('invalid', true);
+  end if;
+  mult := case when hard then 2 else 1 end;
+  for t in select * from (values (512, 15), (1024, 25), (2048, 60)) v(tile, coins) loop
+    if r.top >= t.tile then got := got + public._grant_game(uid, '2048', t.coins * mult, 300, r.score, s.id::text || ':' || t.tile); end if;
+  end loop;
+  perform public._set_best(uid, s.game, r.score);
+  update public.game_sessions set moves = length(p_moves), score = r.score, top = r.top, status = case when p_final then 'done' else 'open' end where id = s.id;
+  return jsonb_build_object('score', r.score, 'top', r.top, 'granted', got, 'state', public._state(uid));
+end $$;
+
 -- ---------- ranked Tic-Tac-Toe wins, paid only for real finished games (max 5 a day) ----------
 create or replace function public.claim_online(p_game uuid) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -739,6 +925,9 @@ begin
   if gm = 'guess' then
     select exists (select 1 from public.game_sessions where user_id = uid and game = 'guess' and status = 'won'
       and started_at > now() - interval '24 hours' and (p_id <> 'guess6' or tries <= 6) and (p_id <> 'nohint' or not hinted)) into ok;
+  elsif gm = 'memory' then
+    select exists (select 1 from public.game_sessions where user_id = uid and game = 'memory' and status = 'won'
+      and started_at > now() - interval '24 hours' and (p_id <> 'mem16' or moves <= 16) and (p_id <> 'nopeek' or not peeked)) into ok;
   else
     select exists (select 1 from public.point_log where user_id = uid and kind = gm and at > now() - interval '24 hours'
       and (p_id <> 'snake5' or score >= 5) and (p_id <> 'snake8' or score >= 8) and (p_id <> 'mem16' or score <= 16)) into ok;
@@ -805,12 +994,15 @@ end $$;
 
 -- ---------- permissions ----------
 revoke all on function public._uid(), public._state(uuid), public._grant(uuid, text, text, int, int),
-  public._grant_game(uuid, text, int, int, int), public._set_best(uuid, text, int), public._players_server_fields() from public, anon, authenticated;
+  public._grant_game(uuid, text, int, int, int, text), public._set_best(uuid, text, int), public._players_server_fields(),
+  public._g_slide(int[]), public._g_move(int[], int, int), public._g_spawn(int[], bigint, boolean), public._g2048_replay(bigint, boolean, text) from public, anon, authenticated;
 revoke all on function public.my_points(), public.game_award(text, int, int), public.game_start(text), public.guess_try(uuid, int),
   public.guess_hint(uuid), public.react_ready(uuid), public.react_tap(uuid), public.claim_online(uuid), public.claim_daily(text),
-  public.claim_streak(int), public.claim_weekly(text), public.weekly_submit(text, int, int), public.daily_submit(text, int, int) from public, anon;
+  public.claim_streak(int), public.claim_weekly(text), public.weekly_submit(text, int, int), public.daily_submit(text, int, int),
+  public.mem_flip(uuid, int), public.mem_peek(uuid), public.g2048_submit(uuid, text, boolean) from public, anon;
 grant execute on function public.my_points(), public.game_award(text, int, int), public.game_start(text), public.guess_try(uuid, int),
   public.guess_hint(uuid), public.react_ready(uuid), public.react_tap(uuid), public.claim_online(uuid), public.claim_daily(text),
-  public.claim_streak(int), public.claim_weekly(text), public.weekly_submit(text, int, int), public.daily_submit(text, int, int) to authenticated;
+  public.claim_streak(int), public.claim_weekly(text), public.weekly_submit(text, int, int), public.daily_submit(text, int, int),
+  public.mem_flip(uuid, int), public.mem_peek(uuid), public.g2048_submit(uuid, text, boolean) to authenticated;
 
 notify pgrst, 'reload schema';

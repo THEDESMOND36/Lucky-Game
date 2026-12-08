@@ -1867,31 +1867,73 @@ tttplay() { tttGame(tttCfg); },
 memory() {
   const values = [1,2,3,4,5,6,7,8,1,2,3,4,5,6,7,8];
   for (let i = 15; i > 0; i--) { const j = rand(0, i); [values[i], values[j]] = [values[j], values[i]]; }
-  let open = [], done = new Set(), count = 0, busy = false, peeked = false;
+  let open = [], done = new Set(), count = 0, busy = false, peeked = false, S = null, gone = false, seen = {}, deck = null;
   panel("Memory Match", `<p id="msg">Moves: 0</p><div class="grid" style="grid-template-columns:repeat(4,1fr);max-width:340px">${"<button></button>".repeat(16)}</div>
     <button class="y" id="peek">Peek (once)</button><button onclick="show('memory')">New Game</button>`);
   const cards = [...app.querySelectorAll(".grid button")];
+  // Signed in: the database shuffles the cards and only tells you a card's number when you flip it.
+  const face = i => deck ? deck[i] : S ? seen[i] : values[i];
   const draw = all => cards.forEach((c, i) => {
     const up = all || done.has(i) || open.includes(i);
-    c.textContent = up ? values[i] : "?";
+    c.textContent = up ? face(i) : "?";
     c.style.background = done.has(i) ? "#1f8a45" : up ? "#b8790a" : "#2c2466";
   });
   const hide = () => { open = []; busy = false; draw(); };
-  cards.forEach((c, i) => c.onclick = () => {
+  cleanup = () => { gone = true; };
+  if (srvOn()) {
+    busy = true; say("Shuffling the cards...");
+    rpc("game_start", { p_game: "memory" }).then(s => { if (!gone) S = s; }).catch(() => {})
+      .then(() => { if (!gone) { busy = false; say("Moves: 0"); } });
+  }
+  const share = () => offerShare(`I cleared Memory Match in ${count} moves on Lucky Number Arcade! Can you beat me?`);
+  cards.forEach((c, i) => c.onclick = async () => {
     if (busy || done.has(i) || open.includes(i)) return;
+    if (S) {
+      busy = true;
+      try {
+        const r = await rpc("mem_flip", { p_session: S.id, p_i: i });
+        if (gone) return;
+        seen[i] = r.v; open.push(i);
+        if (r.event === "open") busy = false;
+        else {
+          count = r.moves; say("Moves: " + count);
+          if (r.event === "match") {
+            open.forEach(x => done.add(x)); open = []; busy = false;
+            if (r.done) {
+              peeked = !!r.peeked; applyState(r.state); win("memory", r.reward, { noSrv: true });
+              say(`Cleared in ${count} moves! +${r.reward} coins`); report("memory", { moves: count, peeked }); share();
+            }
+          } else timer = setTimeout(hide, 800);
+        }
+      } catch (e) {
+        busy = false;
+        if (!gone) say(/too fast/.test(e.message) ? "Easy there. Give it a second between flips." : "Could not reach the game server. Press New Game to try again.");
+      }
+      if (!gone) draw();
+      return;
+    }
     open.push(i);
     if (open.length === 2) {
       say("Moves: " + ++count);
       if (values[open[0]] === values[open[1]]) {
         open.forEach(x => done.add(x)); open = [];
-        if (done.size === 16) { const r = Math.max(10, 40 - count); win("memory", r, { score: count }); say(`Cleared in ${count} moves! +${r} coins`); report("memory", { moves: count, peeked });
-      offerShare(`I cleared Memory Match in ${count} moves on Lucky Number Arcade! Can you beat me?`); }
+        if (done.size === 16) { const r = Math.max(10, 40 - count); win("memory", r, { noSrv: true }); say(`Cleared in ${count} moves! +${r} coins`); report("memory", { moves: count, peeked }); share(); }
       } else { busy = true; timer = setTimeout(hide, 800); }
     }
     draw();
   });
-  $("peek").onclick = () => {
+  $("peek").onclick = async () => {
     if (busy || peeked || done.size === 16) return;
+    if (S) {
+      busy = true;
+      try {
+        const r = await rpc("mem_peek", { p_session: S.id });
+        if (gone) return;
+        peeked = true; $("peek").disabled = true; deck = r.deck; draw(true);
+        timer = setTimeout(() => { deck = null; busy = false; draw(); }, 1500);
+      } catch (e) { busy = false; }
+      return;
+    }
     peeked = busy = true; $("peek").disabled = true; draw(true);
     timer = setTimeout(() => { busy = false; draw(); }, 1500);
   };
@@ -1927,6 +1969,10 @@ breaker() {
 
 "2048"() {
   let hard = !!(tttCfgHard48.on), n = hard ? 5 : 4, board = [], score = 0, over = false, rewarded = {}, wonShown = false, started = false;
+  let S = null, seedv = 1, moves = "", gone = false, initTok = 0;
+  // Tiles appear from a shared random sequence. Signed in, the database gives the seed and replays your moves to check your score.
+  const nextRand = () => (seedv = (seedv * 48271) % 2147483647);
+  const rnd = k => nextRand() % k;
   const key = () => hard ? "g2048h" : "g2048";
   const COLORS = { 2: "#eee4da", 4: "#ede0c8", 8: "#f2b179", 16: "#f59563", 32: "#f67c5f", 64: "#f65e3b", 128: "#edcf72", 256: "#edcc61", 512: "#edc850", 1024: "#4db4ff", 2048: "#ff5ca8" };
   panel("2048", `<p>Slide with arrow keys, W A S D or swipe. Merge equal tiles to reach 2048.</p>
@@ -1938,15 +1984,29 @@ breaker() {
   const empty = () => { const e = []; board.forEach((row, r) => row.forEach((v, c) => { if (v === 0) e.push([r, c]); })); return e; };
   function spawn() {
     const e = empty(); if (!e.length) return;
-    const [r, c] = e[rand(0, e.length - 1)];
-    board[r][c] = Math.random() < (hard ? .25 : .1) ? 4 : 2; popAt = r * n + c;
+    const [r, c] = e[rnd(e.length)];
+    board[r][c] = rnd(100) < (hard ? 25 : 10) ? 4 : 2; popAt = r * n + c;
   }
   let popAt = -1;
-  function init() {
+  async function init() {
+    const tok = ++initTok; started = false; S = null; moves = "";
+    // goes through the same queue as the previous game's final result, so that result is saved first
+    if (srvOn()) S = (await queued(() => rpc("game_start", { p_game: key() }))) || null;
+    if (gone || tok !== initTok) return;
+    seedv = S ? Number(S.seed) : 1 + Math.floor(Math.random() * 2147483646);
     board = Array.from({ length: n }, () => Array(n).fill(0)); score = 0; over = false; rewarded = {}; wonShown = false;
-    if (hard) for (let k = 0; k < 2; k++) { const e = empty(); const [r, c] = e[rand(0, e.length - 1)]; board[r][c] = -1; }
+    if (hard) for (let k = 0; k < 2; k++) { const e = empty(); const [r, c] = e[rnd(e.length)]; board[r][c] = -1; }
     spawn(); spawn(); draw(); started = true;
   }
+  const checkpoint = final => {
+    if (!S || !moves.length) return;
+    const sess = S, mv = moves;
+    return queued(() => rpc("g2048_submit", { p_session: sess.id, p_moves: mv, p_final: !!final }).then(r => {
+      if (r && r.invalid) notify("This game could not be verified, so it earns no points.");
+      applyState(r); return r;
+    }));
+  };
+  cleanup = () => { gone = true; if (!over && S && moves.length) checkpoint(true); };
   function slide(line) {
     const out = line.slice(); let gained = 0, i = 0;
     while (i < out.length) {
@@ -1989,7 +2049,7 @@ breaker() {
   function reward() {
     const top = Math.max(...board.flat()), mult = hard ? 2 : 1;
     [[512, 15], [1024, 25], [2048, 60]].forEach(([tile, coins]) => {
-      if (top >= tile && !rewarded[tile]) { rewarded[tile] = true; win("2048", coins * mult); notify(`${tile} tile! +${coins * mult} coins`); }
+      if (top >= tile && !rewarded[tile]) { rewarded[tile] = true; win("2048", coins * mult, { noSrv: true }); notify(`${tile} tile! +${coins * mult} coins`); checkpoint(false); }
     });
   }
   function finish(text) {
@@ -1997,13 +2057,14 @@ breaker() {
     const top = Math.max(...board.flat());
     if (score > (data.best[key()] || 0)) { data.best[key()] = score; save(); }
     report("2048", { score, tile: top, hard });
+    checkpoint(true); S = null;
     say(`${text} Score ${score}, best tile ${top}.`);
     if (score > 0) offerShare(`I scored ${score} in ${hard ? "Hard " : ""}2048 on Lucky Number Arcade! Can you beat it?`);
   }
   function go(dir) {
     if (over || !started) return;
     const res = move(board, dir); if (!res) return;
-    board = res.board; score += res.gained; spawn(); reward(); draw();
+    board = res.board; score += res.gained; moves += dir; spawn(); reward(); draw();
     if (Math.max(...board.flat()) >= 2048 && !wonShown) { wonShown = true; unlock("first_win"); notify("You made 2048! Keep going for a higher score."); }
     if (stuck()) finish("No more moves!");
   }

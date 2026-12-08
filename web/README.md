@@ -21,7 +21,7 @@ A free neon arcade of number games. Play it in your browser or download the Wind
 - Player of the Day, trending games and event banners
 - Shop with avatars, 12 themes, 7 backgrounds, 5 music tracks, titles and effects
 - Settings: sound, music, light or dark theme, reduced animations and a keyboard guide
-- Server-held points: once you join the leaderboard, the database decides your points. It judges Sneaky Number, the Number Boss and Reaction Rush itself, pays ranked Tic-Tac-Toe wins only for real finished games, and limits what the other games can earn
+- Server-held points: once you join the leaderboard, the database decides your points. It judges Sneaky Number, the Number Boss, Reaction Rush and Memory Match itself, replays every 2048 game to check the score, pays ranked Tic-Tac-Toe wins only for real finished games, and limits what the other games can earn
 
 ## Project layout
 - `web/` - the website (one `index.html`, plus `config.js` and the Supabase SQL files)
