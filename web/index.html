@@ -302,7 +302,6 @@ function save() {
   queueSync();
 }
 function win(game, reward, opts = {}) {
-  const base = reward;
   if (!data.wins.includes(game)) data.wins.push(game);
   const mult = eventMult();
   if (mult > 1) { reward = Math.round(reward * mult); notify(`Event bonus: x${mult} coins`); }
@@ -310,7 +309,6 @@ function win(game, reward, opts = {}) {
     data.featuredDay = dayNumber(); reward += FEATURED_BONUS; notify(`Game of the day bonus: +${FEATURED_BONUS} coins`);
   }
   data.coins += reward; data.points += reward; save(); celebrate();
-  if (!opts.noSrv) srvAward(game, base, opts.score);
   unlock("first_win");
   weekEvent("wins"); weekEvent(game);
   if (game === "boss") unlock("boss");
@@ -341,8 +339,11 @@ function refreshState(force) {
   if (!srvOn() || (!force && Date.now() - lastRefresh < 20000)) return;
   lastRefresh = Date.now(); queued(() => rpc("my_points").then(applyState));
 }
-const srvAward = (game, amount, score) => {
-  if (srvOn() && amount > 0) queued(() => rpc("game_award", { p_game: game, p_amount: Math.round(amount), p_score: score == null ? null : Math.round(score) }).then(applyState));
+// Action games: the database times each game and works out the reward from the result.
+const playStart = game => srvOn() ? queued(() => rpc("game_start", { p_game: game })).then(s => s || null) : Promise.resolve(null);
+const playFinish = (sess, score, extra) => {
+  if (!sess) return;
+  queued(() => rpc("play_finish", { p_session: sess.id, p_score: score == null ? null : Math.round(score), p_extra: extra == null ? null : Math.round(extra) }).then(applyState));
 };
 // snake challenges are claimed after the run is reported, so the server has the proof
 const snakeLater = [], SNAKE_CLAIMS = ["snake5", "snake8", "w_snake"];
@@ -981,6 +982,8 @@ function tttGame(cfg) {
   let me = net ? cfg.role : "X", oppInfo = cfg.opp || null, oppKey = null, oppHere = true;
   let moves = { X: [], O: [] }, turn = "X", over = false, played = 0, started = !net, deadline = 0;
   let chan = null, tick = null, leaveTimer = null, joinTimer = null, wantRematch = false, oppRematch = false;
+  let sess = null;
+  if (cfg.mode === "ai") playStart("ttt").then(s => { sess = s; });
   const other = s => s === "X" ? "O" : "X";
   const oppName = () => oppInfo ? oppInfo.name : "Opponent";
   const host = cfg.mode === "room" && cfg.role === "X";
@@ -1031,7 +1034,7 @@ function tttGame(cfg) {
     else if (solo) {
       if (winner !== "X") say("The computer wins!");
       else if (cfg.mode === "ai") {
-        win("ttt", 20); say("You win! +20 coins"); report("ttt", { moves: played });
+        win("ttt", 20, { noSrv: true }); playFinish(sess, played); say("You win! +20 coins"); report("ttt", { moves: played });
         offerShare("I beat the computer at Vanishing Tic-Tac-Toe on Lucky Number Arcade! Can you?");
       } else say("You win! (No coins in matches against the fallback computer.)");
     } else {
@@ -1509,8 +1512,9 @@ snake() {
     <div class="pad"><button data-k="ArrowUp" aria-label="Up">&#9650;</button><br><button data-k="ArrowLeft" aria-label="Left">&#9664;</button><button data-k="ArrowDown" aria-label="Down">&#9660;</button><button data-k="ArrowRight" aria-label="Right">&#9654;</button></div>
     <button class="g" onclick="show('snake')">Restart</button><small>Eat numbers in order. Arrows, WASD or buttons. Space pauses.</small>`);
   const g = $("c").getContext("2d");
-  let body = [[5,10],[4,10],[3,10]], dir = [1,0], next = dir, score = 0, target = 1, foods = [], paused = false, over = false, paid = false;
-  const awardRun = bonus => { if (paid) return; paid = true; if (score > 0) srvAward("snake", 2 * score + (score >= 5 ? 10 : 0) + (bonus ? 30 : 0), score); flushSnake(); };
+  let body = [[5,10],[4,10],[3,10]], dir = [1,0], next = dir, score = 0, target = 1, foods = [], paused = false, over = false, paid = false, sess = null;
+  playStart("snake").then(s => { sess = s; });
+  const awardRun = bonus => { if (paid) return; paid = true; if (score > 0) playFinish(sess, score, dayNumber()); flushSnake(); };
   cleanup = () => { if (!over) { over = true; awardRun(false); } };
   const hit = (list, x, y) => list.some(p => p[0] === x && p[1] === y);
   function fill() {
@@ -1943,7 +1947,8 @@ memory() {
 breaker() {
   panel("Brick Breaker", `<p id="msg">Break every brick! Use the arrows or move your mouse.</p><canvas id="c" width="400" height="300"></canvas><div class="pad"><button data-move="-1">◀</button><button data-move="1">▶</button></div><button class="g" onclick="show('breaker')">Restart</button>`);
   const canvas = $("c"), g = canvas.getContext("2d");
-  let paddle = 160, ball = {x:200,y:245,dx:3,dy:-3}, score = 0, over = false, move = 0;
+  let paddle = 160, ball = {x:200,y:245,dx:3,dy:-3}, score = 0, over = false, move = 0, sess = null;
+  playStart("breaker").then(s => { sess = s; });
   const bricks=[];
   for(let r=0;r<4;r++)for(let c=0;c<8;c++)bricks.push({x:8+c*49,y:25+r*22,w:43,h:15,on:true});
   function draw(){g.clearRect(0,0,400,300);bricks.forEach((b,i)=>{if(b.on){g.fillStyle=["#ffc928","#ff5ca8","#42e66c","#4db4ff"][Math.floor(i/8)];g.fillRect(b.x,b.y,b.w,b.h);}});g.fillStyle="#fff";g.beginPath();g.arc(ball.x,ball.y,7,0,Math.PI*2);g.fill();g.fillStyle="#42e66c";g.fillRect(paddle,280,80,10);say(`Score: ${score} | Bricks left: ${bricks.filter(b=>b.on).length}`);}
@@ -1951,7 +1956,7 @@ breaker() {
     over = true;
     report("breaker", { score });
     if (won) {
-      win("breaker", 50);
+      win("breaker", 50, { noSrv: true }); playFinish(sess, score);
       say("YOU CLEARED THE ARCADE! +50 coins");
       offerShare(`I cleared Brick Breaker on Lucky Number Arcade with ${score} points!`);
     } else {
@@ -2084,6 +2089,8 @@ breaker() {
 },
 
 quest() {
+  let sess = null;
+  playStart("quest").then(s => { sess = s; });
   const NODES = [
     { name: "Gate of Digitville", kind: "battle", intro: [
         "Welcome to Numeria, land of numbers! Until yesterday, anyway.",
@@ -2217,7 +2224,7 @@ quest() {
   function win_() {
     const first = !q.done; q.done = true; keep();
     const reward = first ? 150 : 20;
-    win("quest", reward); unlock("quest"); report("quest", { first });
+    win("quest", reward, { noSrv: true }); playFinish(sess, null, null); unlock("quest"); report("quest", { first });
     ending(false, reward);
   }
   function ending(again, reward) {
@@ -2233,6 +2240,7 @@ quest() {
 },
 
 shadow() {
+  let sess = null;
   const VW = 560, VH = 320, CAMY = 130, G = 380;
   const S = data.shadow = Object.assign({ unlocked: 0, done: false, cleared: [] }, data.shadow || {});
   const ground = (x, w) => [x, G, w, 100];
@@ -2276,6 +2284,7 @@ shadow() {
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
   function load(i) {
+    sess = null; playStart("shadow").then(s => { sess = s; });
     li = i; L = LEVELS[i]; mode = "play"; deaths = 0; levelTime = 0; titleT = 2.4;
     statics = L.solids.map(r => ({ x: r[0], y: r[1], w: r[2], h: r[3] }));
     movers = (L.movers || []).map(m => ({ ...m, x: m.x0, dx: 0, w: m.w, h: m.h }));
@@ -2359,11 +2368,12 @@ shadow() {
   const sawPos = s => ({ x: s.x + (s.ax || 0) * Math.sin(t * 2 * Math.PI / (s.per || 3)), y: s.y + (s.ay || 0) * Math.sin(t * 2 * Math.PI / (s.per || 3)) });
   function finishLevel() {
     mode = "clear"; Sound.play("win");
+    playFinish(sess, li === LEVELS.length - 1 ? 1 : null, li);
     const first = !S.cleared.includes(li);
-    if (first) { S.cleared.push(li); win("shadow", 10); }
+    if (first) { S.cleared.push(li); win("shadow", 10, { noSrv: true }); }
     S.unlocked = Math.max(S.unlocked, li + 1); save();
     if (li === LEVELS.length - 1) {
-      const reward = S.done ? 15 : 120; S.done = true; win("shadow", reward); unlock("first_win");
+      const reward = S.done ? 15 : 120; S.done = true; win("shadow", reward, { noSrv: true }); unlock("first_win");
       report("shadow", { deaths, time: Math.round(levelTime) }); save();
       showMenu(`You made it out of the dark! +${reward} coins. Thank you for playing.`);
       offerShare("I escaped the dark in Shadow Walk on Lucky Number Arcade! Can you?");
@@ -2490,13 +2500,14 @@ shadow() {
 },
 
 whack() {
-  let score=0,seconds=20,active=rand(0,8),over=false;
+  let score=0,seconds=20,active=rand(0,8),over=false,sess=null;
+  playStart("whack").then(s=>{sess=s;});
   panel("Whack-a-Mole", `<p id="msg">Tap the mole! You have 20 seconds.</p><h2 id="clock">20</h2><div class="grid" style="grid-template-columns:repeat(3,1fr);max-width:330px">${"<button data-hole></button>".repeat(9)}</div><button class="g" onclick="show('whack')">Restart</button>`);
   const holes=[...app.querySelectorAll("[data-hole]")];
   function draw(){holes.forEach((b,i)=>{b.textContent=i===active?"🐹":"·";b.style.fontSize="38px";b.style.background=i===active?"#ffc928":"#2c2466";});say(`Score: ${score} | Hit the mole!`);$("clock").textContent=seconds;}
   holes.forEach((b,i)=>b.onclick=()=>{if(over)return;if(i===active){score++;active=rand(0,8);draw();}else say("Miss! Keep watching.");});
   function tick(){if(over)return;if(seconds<=0){over=true;holes.forEach(b=>b.disabled=true);report("whack", { score });
-    if(score>=10){win("whack",35);say(`Time! You scored ${score}. +35 coins`);offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`);}
+    if(score>=10){win("whack",35,{noSrv:true});playFinish(sess,score);say(`Time! You scored ${score}. +35 coins`);offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`);}
     else { say(`Time's up! You scored ${score}. Try for 10 to earn coins.`); if(score > 0) offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`); }
     return;}seconds--;draw();timer=setTimeout(tick,1000);}
   draw();timer=setTimeout(tick,1000);

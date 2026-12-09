@@ -438,7 +438,8 @@ end $$;
 --   * Ranked Tic-Tac-Toe: the database pays a win only if the game really finished with your win.
 --   * Memory Match: the database holds the card layout and judges every flip.
 --   * 2048: the database replays your moves and works out the real score itself.
---   * Other games: the browser reports a result, and the database limits how much can be earned.
+--   * Snake, Breaker, Whack-a-Mole, Tic-Tac-Toe vs computer, Quest, Shadow Walk: the database times each game, works out the
+--     reward from the result and refuses results faster than a person could play. Refused results are logged in reject_log.
 --   * Daily / weekly challenges and streaks: the database checks there is matching proof in the points log.
 -- Everyone also has a daily cap (800) and a weekly cap (3000).
 
@@ -602,30 +603,89 @@ create or replace function public.my_points() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 begin return public._state(public._uid()); end $$;
 
--- Games the browser plays by itself (snake, memory, 2048 ...): the browser reports, the database limits.
--- Each game has a biggest single reward, a refill speed (points per second) and a daily limit.
-create or replace function public.game_award(p_game text, p_amount int, p_score int default null) returns jsonb
+-- Action games the browser plays by itself (Snake, Breaker, Whack-a-Mole, Tic-Tac-Toe vs computer, Quest, Shadow Walk).
+-- You start a game with game_start, play, and send the result with play_finish. The database times the game itself,
+-- works out the reward from the result, and refuses results that are faster than a person could play.
+-- One reward per game. Refused results are written to reject_log so you can review them.
+drop function if exists public.game_award(text, int, int);
+
+create table if not exists public.reject_log (
+  id bigserial primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  game text not null, reason text not null,
+  score int, seconds numeric,
+  at timestamptz not null default now()
+);
+alter table public.reject_log enable row level security;
+revoke all on public.reject_log from anon, authenticated;
+revoke all on sequence public.reject_log_id_seq from anon, authenticated;
+
+create or replace function public.play_finish(p_session uuid, p_score int default null, p_extra int default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
-  uid uuid := public._uid();
-  max_award int; refill numeric; day_cap int;
-  b public.game_buckets; tokens numeric; amt int; got int;
+  uid uuid := public._uid(); s public.game_sessions;
+  el numeric; since numeric; got int := 0; why text; d int; utc_day int; g int;
 begin
-  select m, r, c into max_award, refill, day_cap from (values
-    ('ttt', 20, 1.0, 200), ('breaker', 50, 1.0, 200), ('whack', 35, 1.0, 200),
-    ('snake', 150, 2.0, 300), ('quest', 150, 0.5, 170), ('shadow', 130, 0.3, 300)
-  ) v(g, m, r, c) where g = p_game;
-  if max_award is null then raise exception 'unknown game'; end if;
-  perform pg_advisory_xact_lock(hashtext(uid::text || p_game));
-  amt := least(greatest(coalesce(p_amount, 0), 0), max_award);
-  select * into b from public.game_buckets where user_id = uid and game = p_game;
-  tokens := case when b.user_id is null then max_award
-                 else least(max_award, b.tokens + refill * extract(epoch from clock_timestamp() - b.at)) end;
-  amt := least(amt, floor(tokens)::int);
-  got := public._grant_game(uid, p_game, amt, day_cap, p_score);
-  insert into public.game_buckets (user_id, game, tokens, at) values (uid, p_game, tokens - got, clock_timestamp())
-    on conflict (user_id, game) do update set tokens = excluded.tokens, at = excluded.at;
-  return public._state(uid) || jsonb_build_object('granted', got);
+  select * into s from public.game_sessions where id = p_session and user_id = uid for update;
+  if not found or s.status <> 'open' or s.game not in ('snake', 'ttt', 'breaker', 'whack', 'quest', 'shadow') then
+    raise exception 'no such game';
+  end if;
+  el := extract(epoch from clock_timestamp() - s.started_at);
+  since := extract(epoch from clock_timestamp() - coalesce(s.last_at, s.started_at));
+
+  if s.game = 'snake' then
+    -- p_score = numbers eaten. p_extra = the player's calendar day (for the daily lucky number)
+    if p_score is null or p_score < 0 or p_score > 400 then why := 'bad score';
+    elsif el < 1 + 0.3 * p_score then why := 'too fast';
+    else
+      got := public._grant_game(uid, 'snake', 2 * p_score + case when p_score >= 5 then 10 else 0 end, 300, p_score);
+      d := p_extra; utc_day := floor(extract(epoch from now()) / 86400)::int;
+      if d is not null and abs(d - utc_day) <= 1 and p_score = 3 + (d * 7) % 10 then
+        got := got + public._grant(uid, 'snake', 'lucky@' || d, 30, p_score);
+      end if;
+    end if;
+  elsif s.game = 'ttt' then
+    -- p_score = total moves in the game
+    if p_score is null or p_score < 5 or p_score > 120 then why := 'bad score';
+    elsif el < 2 + 0.4 * p_score then why := 'too fast';
+    else got := public._grant_game(uid, 'ttt', 20, 200, p_score); end if;
+  elsif s.game = 'breaker' then
+    if el < 25 then why := 'too fast'; else got := public._grant_game(uid, 'breaker', 50, 200, p_score); end if;
+  elsif s.game = 'whack' then
+    -- p_score = moles hit in a 20 second game
+    if p_score is null or p_score < 10 or p_score > 90 then why := 'bad score';
+    elsif el < 18 then why := 'too fast';
+    else got := public._grant_game(uid, 'whack', 35, 200, p_score); end if;
+  elsif s.game = 'quest' then
+    if el < 20 then why := 'too fast';
+    else
+      got := public._grant(uid, 'quest', 'chapter1', 150);
+      if got = 0 then got := public._grant_game(uid, 'quest', 20, 170); end if;
+    end if;
+  else
+    -- shadow walk: p_extra = level 0-4 cleared; p_score = 1 when it was the last level.
+    -- First clear of each level pays once per account. The session stays open for the next level.
+    if p_extra is null or p_extra not between 0 and 4 then why := 'bad level';
+    elsif since < 12 then why := 'too fast';
+    else
+      got := public._grant(uid, 'shadow', 'L' || p_extra, 10);
+      if p_extra = 4 and coalesce(p_score, 0) = 1 then
+        g := public._grant(uid, 'shadow', 'done', 120);
+        if g = 0 then g := public._grant_game(uid, 'shadow', 15, 300); end if;
+        got := got + g;
+      end if;
+      update public.game_sessions set last_at = clock_timestamp() where id = s.id;
+      return jsonb_build_object('ok', true, 'granted', got, 'state', public._state(uid));
+    end if;
+  end if;
+
+  if why is not null then
+    insert into public.reject_log (user_id, game, reason, score, seconds) values (uid, s.game, why, p_score, round(el, 1));
+    update public.game_sessions set status = 'invalid' where id = s.id;
+    return jsonb_build_object('ok', false, 'reason', why);
+  end if;
+  update public.game_sessions set status = 'done', score = p_score where id = s.id;
+  return jsonb_build_object('ok', true, 'granted', got, 'state', public._state(uid));
 end $$;
 
 -- ---------- server-judged games ----------
@@ -633,7 +693,7 @@ create or replace function public.game_start(p_game text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare uid uuid := public._uid(); s public.game_sessions; delay int;
 begin
-  if p_game not in ('guess', 'boss', 'reaction', 'memory', 'g2048', 'g2048h') then raise exception 'unknown game'; end if;
+  if p_game not in ('guess', 'boss', 'reaction', 'memory', 'g2048', 'g2048h', 'snake', 'ttt', 'breaker', 'whack', 'quest', 'shadow') then raise exception 'unknown game'; end if;
   if (select count(*) from public.game_sessions where user_id = uid and started_at > now() - interval '1 minute') > 40 then
     raise exception 'slow down';
   end if;
@@ -649,9 +709,11 @@ begin
       returning * into s;
   elsif p_game in ('g2048', 'g2048h') then
     insert into public.game_sessions (user_id, game, seed) values (uid, p_game, 1 + floor(random() * 2147483646)::bigint) returning * into s;
-  else
+  elsif p_game = 'reaction' then
     delay := 1500 + floor(random() * 2500)::int;
     insert into public.game_sessions (user_id, game, go_at) values (uid, p_game, clock_timestamp() + delay * interval '1 millisecond') returning * into s;
+  else
+    insert into public.game_sessions (user_id, game) values (uid, p_game) returning * into s;
   end if;
   return jsonb_build_object('id', s.id, 'delay_ms', delay, 'lo', s.lo, 'hi', s.hi, 'seed', s.seed);
 end $$;
@@ -930,7 +992,7 @@ begin
       and started_at > now() - interval '24 hours' and (p_id <> 'mem16' or moves <= 16) and (p_id <> 'nopeek' or not peeked)) into ok;
   else
     select exists (select 1 from public.point_log where user_id = uid and kind = gm and at > now() - interval '24 hours'
-      and (p_id <> 'snake5' or score >= 5) and (p_id <> 'snake8' or score >= 8) and (p_id <> 'mem16' or score <= 16)) into ok;
+      and (p_id <> 'snake5' or score >= 5) and (p_id <> 'snake8' or score >= 8) and (p_id <> 'ttt4' or score <= 7)) into ok;
   end if;
   if ok then got := public._grant(uid, 'daily', p_id || '@' || (now() at time zone 'utc')::date, 20); end if;
   return public._state(uid) || jsonb_build_object('granted', got);
@@ -996,11 +1058,11 @@ end $$;
 revoke all on function public._uid(), public._state(uuid), public._grant(uuid, text, text, int, int),
   public._grant_game(uuid, text, int, int, int, text), public._set_best(uuid, text, int), public._players_server_fields(),
   public._g_slide(int[]), public._g_move(int[], int, int), public._g_spawn(int[], bigint, boolean), public._g2048_replay(bigint, boolean, text) from public, anon, authenticated;
-revoke all on function public.my_points(), public.game_award(text, int, int), public.game_start(text), public.guess_try(uuid, int),
+revoke all on function public.my_points(), public.play_finish(uuid, int, int), public.game_start(text), public.guess_try(uuid, int),
   public.guess_hint(uuid), public.react_ready(uuid), public.react_tap(uuid), public.claim_online(uuid), public.claim_daily(text),
   public.claim_streak(int), public.claim_weekly(text), public.weekly_submit(text, int, int), public.daily_submit(text, int, int),
   public.mem_flip(uuid, int), public.mem_peek(uuid), public.g2048_submit(uuid, text, boolean) from public, anon;
-grant execute on function public.my_points(), public.game_award(text, int, int), public.game_start(text), public.guess_try(uuid, int),
+grant execute on function public.my_points(), public.play_finish(uuid, int, int), public.game_start(text), public.guess_try(uuid, int),
   public.guess_hint(uuid), public.react_ready(uuid), public.react_tap(uuid), public.claim_online(uuid), public.claim_daily(text),
   public.claim_streak(int), public.claim_weekly(text), public.weekly_submit(text, int, int), public.daily_submit(text, int, int),
   public.mem_flip(uuid, int), public.mem_peek(uuid), public.g2048_submit(uuid, text, boolean) to authenticated;

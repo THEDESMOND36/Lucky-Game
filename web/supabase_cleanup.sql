@@ -12,5 +12,5 @@ select id, name, points, achievements from public.players order by points desc;
 -- Step 3 (optional): wipe all online Tic-Tac-Toe, weekly, daily, trending and points data.
 -- Only do this if every row in these tables is test data.
 -- truncate public.ttt_games, public.ttt_stats, public.weekly_scores, public.daily_scores, public.game_plays,
---          public.balances, public.point_log, public.game_sessions, public.game_buckets;
+--          public.balances, public.point_log, public.game_sessions, public.game_buckets, public.reject_log;
 -- update public.players set points = 0, guess_best = null, reaction_best = null;
