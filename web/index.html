@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lucky Number Arcade</title>
+<title>Lucky Number Arcade — Esports Pro Layout</title>
 <meta name="description" content="Play free number games online: 2048, Number Quest, Shadow Walk, Snake, Tic-Tac-Toe with ranked multiplayer, weekly tournaments and daily challenges. No download needed.">
-<meta name="theme-color" content="#060624">
+<meta name="theme-color" content="#0a1019">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Lucky Number Arcade - free games, daily challenges and weekly tournaments">
 <meta property="og:description" content="A free neon arcade with 2048, a story quest, a shadow platformer, ranked Tic-Tac-Toe and more. Play in your browser.">
@@ -285,6 +285,36 @@ html.light #nav button.on { color: var(--accent); }
 .bxgrid small { color: #ffc928; letter-spacing: 1px; }
 </style>
 <script defer src="/_vercel/insights/script.js"></script>
+<style id="layout-redesign">
+
+:root{--bg1:#0a1019;--bg2:#0a1019;--panel:#151f2d;--accent:#b7ff4a;color-scheme:dark}
+html,body{background:#0a1019!important;color:#eaf1f8!important;font-family:Inter,system-ui,sans-serif!important;text-align:left!important}
+header{position:sticky;top:0;z-index:80;height:66px;align-items:center;padding:10px 28px!important;background:#0d1622;border-bottom:1px solid #2b3b4e}
+header button,header .btn{background:#1a2938!important;color:#eaf1f8!important;border:1px solid #35495e!important;border-radius:9px!important;box-shadow:none!important;font:600 13px Inter!important}
+header .y{background:#b7ff4a!important;color:#10170b!important}
+#nav{position:fixed;z-index:70;top:66px;bottom:0;left:0;width:205px;display:flex;flex-direction:column;justify-content:flex-start;gap:5px;padding:24px 12px!important;background:#101a27;border-right:1px solid #2b3b4e}
+#nav button{display:flex;gap:12px;text-align:left;margin:0!important;padding:13px!important;background:transparent!important;color:#a5b5c7!important;border:1px solid transparent!important;border-radius:9px!important;box-shadow:none!important;font:600 13px Inter!important}
+#nav button span{font-size:18px;width:24px}#nav button.on,#nav button:hover{background:#1c2c3d!important;color:#caff8a!important;border-color:#344c60!important}
+main,#app{max-width:1320px!important;width:auto!important;margin:0 28px 0 230px!important;padding:32px 24px 55px!important}
+.ep-welcome{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:25px}.ep-welcome small,.ep-box>small,.ep-feature small,.ep-library-head small{color:#a6c879;font-size:10px;letter-spacing:1.6px;font-weight:800}
+.ep-welcome h1{font-size:clamp(28px,3vw,42px)!important;color:#f4f7fb!important;text-shadow:none!important;margin:8px 0!important;letter-spacing:-1.5px}.ep-welcome p,.ep-box p,.ep-feature p{color:#9eafc1;font-size:13px;line-height:1.6}
+button,.btn,input,select,textarea{font-family:Inter,system-ui,sans-serif!important;border-radius:9px!important}
+button:not(.gcard),.btn{border-bottom-width:1px!important;box-shadow:none!important;font-size:13px!important;font-weight:750!important}
+.ep-welcome button,.ep-feature button,.ep-box button{background:#b7ff4a!important;color:#10170b!important;border:1px solid #b7ff4a!important;padding:12px 15px!important}
+.ep-welcome .ep-alt,.ep-box .ep-alt{background:#1a2938!important;color:#e5edf5!important;border-color:#3b5066!important}
+.ep-layout{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:20px}.ep-main{min-width:0}.ep-feature{display:grid;grid-template-columns:1fr 180px;gap:20px;align-items:center;padding:25px;border:1px solid #34475c;border-radius:15px;background:linear-gradient(120deg,#1c2b3b,#121e2c);min-height:220px}.ep-feature h2{font-size:30px!important;color:#fff!important;margin:9px 0}.ep-art{height:150px;background:radial-gradient(circle,#42556b,#1a2b3d)!important;color:#fff!important;font-size:65px!important;border:1px solid #536a80!important}
+.ep-block{margin-top:27px}.ep-block>header,.ep-section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.ep-block h2{font-size:21px!important;color:#f2f6fa!important}.ep-link{background:transparent!important;color:#b7ff4a!important;border:0!important}
+.ep-recent{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.ep-recent button{display:flex;flex-direction:column;align-items:flex-start;gap:7px;background:#162333!important;color:#fff!important;border:1px solid #30445a!important;padding:13px!important}.ep-recent b{font-size:24px}.ep-recent small{color:#a2b3c5}
+.ep-rail{display:flex;flex-direction:column;gap:12px}.ep-box{padding:17px;background:#141f2d;border:1px solid #304257;border-radius:13px}.ep-box h2{font-size:18px!important;color:#f4f7fa!important;margin:10px 0}.ep-box .panel{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}.ep-full{width:100%;margin-top:8px!important}.ep-stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #2c3d50}.ep-stat b{color:#caff8a;font-size:21px}.ep-stat span{color:#a5b5c6;font-size:12px}
+.ep-footer{display:flex;justify-content:space-between;border-top:1px solid #2b3b4e;padding:20px 0;margin-top:30px;color:#b9c7d5}.ep-footer a{color:#b7ff4a;text-decoration:none}
+.panel{background:#141f2d!important;border:1px solid #304257!important;border-radius:14px!important;padding:22px!important;box-shadow:none!important}h2,h3{color:#f2f6fa!important;text-shadow:none!important}
+.games{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))!important;gap:12px!important}.gcard{background:#182536!important;border:1px solid #34495f!important;border-bottom:1px solid #34495f!important;border-radius:12px!important;color:#fff!important;text-align:left!important;box-shadow:none!important}.gcard:hover{border-color:#b7ff4a!important;transform:translateY(-3px)!important}.stage{height:110px!important;background:linear-gradient(140deg,#2d4358,#172637)!important}.gname{padding:12px!important}
+.tabs button{background:#1b2b3c!important;color:#b7c6d5!important;border:1px solid #354a60!important}.tabs button.on{background:#b7ff4a!important;color:#10170b!important}.ep-library-head{display:flex;justify-content:space-between;align-items:center}.ep-library-head h2{margin:8px 0!important}.ep-library-head p{color:#a5b5c6}
+input,select,textarea{background:#0b1420!important;color:#fff!important;border:1px solid #354a60!important}#sideL,#sideR{display:none!important}
+@media(max-width:900px){#nav{width:64px;padding:18px 7px!important}#nav button{justify-content:center;font-size:0!important;padding:12px 4px!important}#nav button span{font-size:20px}main,#app{margin-left:76px!important;margin-right:10px!important;padding:20px 10px 45px!important}.ep-layout{grid-template-columns:1fr}.ep-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){header{height:58px;padding:8px 10px!important}#nav{top:auto;bottom:0;left:0;right:0;width:auto;height:62px;flex-direction:row;justify-content:space-around;padding:4px!important;border-right:0;border-top:1px solid #2b3b4e}#nav button{flex:1;display:flex;flex-direction:column;gap:0;font-size:9px!important;padding:4px 1px!important}#nav button span{font-size:16px}main,#app{margin:0!important;padding:18px 12px 84px!important}.ep-welcome{display:block}.ep-welcome>div:last-child{margin-top:12px}.ep-feature{grid-template-columns:1fr 100px;padding:16px}.ep-art{height:110px;font-size:45px!important}.ep-rail{grid-template-columns:1fr}.ep-recent{grid-template-columns:repeat(2,minmax(0,1fr))}.ep-footer{flex-direction:column}}
+
+</style>
 </head>
 <body>
 <div id="sky"></div>
@@ -1421,31 +1451,17 @@ awards() {
 },
 
 menu() {
-  const wins = ["guess", "snake", "ttt"].filter(g => data.wins.includes(g)).length;
-  const fid = featuredId(), fk = CARDS[fid], claimed = data.featuredDay === dayNumber();
-  const events = activeEvents();
-  const ticker = [`\u2605 GAME OF THE DAY: ${fk.name.toUpperCase()}`, `\u2605 LUCKY NUMBER ${lucky()}`,
-    ...events.map(e => `\u2605 ${e.name.toUpperCase()}`), "\u2605 NEW WEEKLY TOURNAMENT EVERY MONDAY"].join("   ");
-  const recent = (data.recent || []).filter(id => CARDS[id]);
-  app.innerHTML = `<h1 class="neon">LUCKY NUMBER<br><em>ARCADE</em></h1>
-    <div class="marquee" aria-hidden="true"><span>${ticker}</span></div>
-    ${events.map(e => `<div class="banner" style="--c:${e.color}"><b>${e.name}</b><br>${e.text}</div>`).join("")}
-    <div class="label">GAME OF THE DAY</div>
-    <div class="games one"><button class="gcard" style="--c:${fk.c}" onclick="show('${fid}')"><div class="stage"><div class="logo">${fk.logo}</div><div class="anim">${fk.anim}</div></div>
-      <div class="gname">${fk.name} &middot; ${claimed ? "bonus claimed &#10004;" : `first win today: +${FEATURED_BONUS} coins`}</div></button></div>
-    ${recent.length ? `<div class="label">CONTINUE PLAYING</div><div class="chips">${recent.map(id => `<button class="chip" style="--c:${CARDS[id].c}" onclick="show('${id}')">${CARDS[id].logo} ${CARDS[id].name}</button>`).join("")}</div>` : ""}
-    <p><small>Today's lucky number: <span style="color:#ffc928">${lucky()}</span> &middot; End Snake with this score for +30</small></p>
-    ${data.profile ? "" : `<button class="wide v" onclick="show('profile')">&#128100; Create your profile to join the leaderboards</button>`}${titleLine()}
-    ${dailyCard()}
-    <div class="inline-side">${sideLeft()}${sideRight()}</div>
-    <button class="wide g" onclick="show('games')">&#127918; Browse all games</button>
-    <a class="btn wide o" href="${DOWNLOAD}">Download for Windows</a>
-    <small>The Windows app is unsigned, so Windows may show a warning. Web and app progress are saved separately.</small>`;
-  $("sideL").innerHTML = sideLeft(); $("sideR").innerHTML = sideRight();
-  fillSide();
-},
-
-guess() {
+ const fid=featuredId(), fk=CARDS[fid], claimed=data.featuredDay===dayNumber(), events=activeEvents();
+ const recent=(data.recent||[]).filter(id=>CARDS[id]);
+ const wins=["guess","snake","ttt"].filter(g=>data.wins.includes(g)).length;
+ app.innerHTML=`<section class="ep-welcome"><div><small>YOUR ARCADE HUB</small><h1>Ready for your next match?</h1><p>Pick a game, complete today's challenge and climb the leaderboard.</p></div><div><button onclick="show('games')">Explore games →</button><button class="ep-alt" onclick="show('board')">Leaderboard</button></div></section>
+ <section class="ep-layout"><div class="ep-main"><article class="ep-feature"><div><small>GAME OF THE DAY</small><h2>${fk.name}</h2><p>${claimed?"Daily bonus claimed":`Play today for up to ${FEATURED_BONUS} bonus coins.`}</p><button onclick="show('${fid}')">Play featured game →</button></div><button class="ep-art" onclick="show('${fid}')">${fk.logo}</button></article>
+ ${recent.length?`<section class="ep-block"><header><h2>Continue playing</h2><button class="ep-link" onclick="show('games')">View all →</button></header><div class="ep-recent">${recent.slice(0,4).map(id=>`<button onclick="show('${id}')"><b>${CARDS[id].logo}</b>${CARDS[id].name}<small>Continue →</small></button>`).join("")}</div></section>`:""}
+ <section class="ep-block"><header><h2>Popular games</h2><button class="ep-link" onclick="show('games')">Full library →</button></header>${gameGrid(wins,"all")}</section></div>
+ <aside class="ep-rail"><section class="ep-box"><small>DAILY PROGRESS</small><h2>Today's missions</h2>${dailyCard()}</section><section class="ep-box"><small>PLAYER STATS</small><div class="ep-stat"><b>${data.coins}</b><span>Coins</span></div><div class="ep-stat"><b>${data.points||0}</b><span>Points</span></div><button class="ep-alt ep-full" onclick="show('profile')">Open profile</button></section><section class="ep-box"><small>COMPETITIVE HUB</small><h2>Climb the ranks</h2><p>Compare your best scores with other players.</p><button class="ep-full" onclick="show('compete')">Open competitions</button><button class="ep-alt ep-full" onclick="show('board')">Global leaderboard</button></section>${events.map(e=>`<section class="ep-box"><small>LIVE EVENT</small><h2>${e.name}</h2><p>${e.text}</p></section>`).join("")}</aside></section>
+ <footer class="ep-footer"><b>Lucky Number Arcade</b><a href="${DOWNLOAD}">Windows app download ↗</a></footer>`;
+ $("sideL").innerHTML=sideLeft(); $("sideR").innerHTML=sideRight(); fillSide();
+},guess() {
   let number = rand(1, 50), tries = 0, low = 1, high = 50, done = false, hinted = false, S = null, busy = false, gone = false;
   panel("Sneaky Number", `<p>Guess 1 to 50. After every 3 wrong guesses the number moves!</p>${FORM}
     <p id="range"></p><button class="y" id="hint">${hintLabel()}</button><button onclick="show('guess')">New Game</button>`);
@@ -1635,15 +1651,12 @@ tttroom() {
   };
 },
 
-games(cat = "all") {
-  const CATS = { all: "All", puzzle: "Puzzle", action: "Action", strategy: "Strategy", story: "Story" };
-  const wins = ["guess", "snake", "ttt"].filter(g => data.wins.includes(g)).length;
-  panel("Games", `<div class="tabs cats">${Object.entries(CATS).map(([k, v]) => `<button data-c="${k}" class="${k === cat ? "on" : ""}">${v}</button>`).join("")}</div>
-    ${gameGrid(wins, cat)}<small>Hover or focus a card to see the game in action.</small>`);
-  app.querySelectorAll("[data-c]").forEach(b => b.onclick = () => screens.games(b.dataset.c));
-},
-
-compete() {
+games(cat="all") {
+ const CATS={all:"All games",puzzle:"Puzzle",action:"Action",strategy:"Strategy",story:"Adventure"};
+ const wins=["guess","snake","ttt"].filter(g=>data.wins.includes(g)).length;
+ panel("Game Library",`<div class="ep-library-head"><div><small>THE ARCADE COLLECTION</small><h2>Choose your next challenge</h2><p>Browse the collection by game style.</p></div><b>${Object.keys(CARDS).length}<small>GAMES</small></b></div><div class="tabs cats">${Object.entries(CATS).map(([k,v])=>`<button data-c="${k}" class="${k===cat?"on":""}">${v}</button>`).join("")}</div>${gameGrid(wins,cat)}`);
+ app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>screens.games(b.dataset.c));
+},compete() {
   const w = wk(), left = (weekId() + 7) * 864e5 - Date.now(), days = Math.floor(left / 864e5), hours = Math.floor(left % 864e5 / 36e5);
   panel("Compete", `<button class="hub y" onclick="show('weekly')">&#127937; Weekly Tournament<small>Ends in ${days}d ${hours}h &middot; your points ${weekPoints()} &middot; challenges ${w.done.length}/3</small></button>
     <button class="hub g" onclick="show('board')">&#127758; Global Leaderboard<small>Points and best scores of every game</small></button>
