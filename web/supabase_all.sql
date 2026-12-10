@@ -418,12 +418,12 @@ grant execute on function public.trending() to anon, authenticated;
 -- Lets the Trending list count the new games. Run once in Supabase SQL Editor. Re-run it whenever a new game is added.
 alter table public.game_plays drop constraint if exists game_plays_game_check;
 alter table public.game_plays add constraint game_plays_game_check
-  check (game in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow'));
+  check (game in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow', 'box'));
 
 create or replace function public.count_play(p_game text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if p_game not in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow') then return; end if;
+  if p_game not in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow', 'box') then return; end if;
   insert into public.game_plays (day, game, plays) values ((now() at time zone 'utc')::date, p_game, 1)
     on conflict (day, game) do update set plays = public.game_plays.plays + 1;
 end $$;
@@ -438,6 +438,7 @@ end $$;
 --   * Ranked Tic-Tac-Toe: the database pays a win only if the game really finished with your win.
 --   * Memory Match: the database holds the card layout and judges every flip.
 --   * 2048: the database replays your moves and works out the real score itself.
+--   * Box Pusher: the database holds the levels and replays your moves to check the level really is solved.
 --   * Snake, Breaker, Whack-a-Mole, Tic-Tac-Toe vs computer, Quest, Shadow Walk: the database times each game, works out the
 --     reward from the result and refuses results faster than a person could play. Refused results are logged in reject_log.
 --   * Daily / weekly challenges and streaks: the database checks there is matching proof in the points log.
@@ -454,6 +455,8 @@ create table if not exists public.balances (
 alter table public.balances add column if not exists memory_best int check (memory_best between 8 and 1000);
 alter table public.balances add column if not exists g2048_best int not null default 0 check (g2048_best between 0 and 1000000);
 alter table public.balances add column if not exists g2048h_best int not null default 0 check (g2048h_best between 0 and 1000000);
+alter table public.balances add column if not exists box_best int not null default 0 check (box_best between 0 and 100);
+alter table public.players add column if not exists box_best int not null default 0 check (box_best between 0 and 100);
 
 create table if not exists public.point_log (
   id bigserial primary key,
@@ -525,6 +528,7 @@ begin
   new.memory_best := b.memory_best;
   new.g2048_best := coalesce(b.g2048_best, 0);
   new.g2048h_best := coalesce(b.g2048h_best, 0);
+  new.box_best := coalesce(b.box_best, 0);
   return new;
 end $$;
 drop trigger if exists players_server_fields on public.players;
@@ -961,6 +965,125 @@ begin
   return jsonb_build_object('score', r.score, 'top', r.top, 'granted', got, 'state', public._state(uid));
 end $$;
 
+-- ---------- Box Pusher: the database holds the levels and replays your moves ----------
+create table if not exists public.box_levels (id int primary key, grid text not null, par int not null);
+create table if not exists public.box_clears (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  level int not null references public.box_levels (id) on delete cascade,
+  moves int not null,
+  at timestamptz not null default now(),
+  primary key (user_id, level)
+);
+alter table public.box_levels enable row level security;
+alter table public.box_clears enable row level security;
+revoke all on public.box_levels, public.box_clears from anon, authenticated;
+
+insert into public.box_levels (id, grid, par) values
+  (1, '######|#   .#|#   @#|# $  #|#    #|######', 10),
+  (2, '#######|#   . #|#     #|#@  $ #|#   # #|#######', 16),
+  (3, '#######|#     #|#   $ #|# #####|#.   @#|#######', 19),
+  (4, '#######|# @   #|#   . #|#    .#|# $$  #|#     #|#######', 20),
+  (5, '#######|#@#   #|# $ $##|#.    #|#     #|#.    #|#######', 31),
+  (6, '#######|#@    #|#.  $##|#    ##|#     #|#.  $ #|#######', 32),
+  (7, '########|#      #|# $ #  #|# $    #|# ##..@#|########', 42),
+  (8, '########|#  ##.@#|# $$  .#|# $    #|#      #|#    . #|########', 36),
+  (9, '#########|#       #|#  $$ . #|# ##.   #|#  $ #. #|# @  #  #|#########', 52),
+  (10, '########|# .    #|# # $  #|# #$  @#|#   #. #|#.$##  #|#      #|########', 55),
+  (11, '########|#@# .  #|# $$# $#|#   #  #|#      #|#     .#|#    . #|########', 56),
+  (12, '#########|#     . #|# $  #  #|# $    @#|# $##. .#|#     # #|#########', 56),
+  (13, '########|#  .   #|#      #|# .    #|#  $ $ #|#####$ #|#@ .   #|########', 61),
+  (14, '#########|#       #|# .  $$ #|#   #   #|#.   #$ #|#      ##|#  .   @#|#########', 65),
+  (15, '#######|#  .  #|#$.   #|#   $ #|# @ $ #|#.$  .#|#######', 31),
+  (16, '########|#     .#|#  $.  #|# $$  .#|##$@##.#|##     #|########', 59),
+  (17, '#######|#  .  #|#$ . .#|#+$## #|# $ $ #|#     #|#######', 63),
+  (18, '########|#      #|#  $ $ #|# .$#$ #|#.  #@##|##. . ##|########', 67),
+  (19, '########|#      #|#  $$ .#|#@ #   #|#$##$. #|#.   . #|########', 70),
+  (20, '########|#   .. #|# .    #|# $## $#|# $ $ .#|#   @###|########', 85)
+on conflict (id) do update set grid = excluded.grid, par = excluded.par;
+
+create or replace function public._box_replay(p_level int, p_moves text, out valid boolean, out solved boolean)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  g text; rows text[]; w int := 0; h int; x int; y int; i int; idx int; nidx int; bidx int; pl int; px int; py int; nx int; ny int; bxx int; byy int;
+  dx int; dy int; m text; c text; r text; wall boolean[]; goal boolean[]; box boolean[];
+begin
+  valid := false; solved := false;
+  select grid into g from public.box_levels where id = p_level;
+  if g is null then return; end if;
+  rows := string_to_array(g, '|'); h := array_length(rows, 1);
+  for y in 1..h loop w := greatest(w, length(rows[y])); end loop;
+  wall := array_fill(false, array[w * h]); goal := wall; box := wall;
+  for y in 0..h - 1 loop
+    r := rpad(rows[y + 1], w, ' ');
+    for x in 0..w - 1 loop
+      c := substr(r, x + 1, 1); idx := y * w + x + 1;
+      if c = '#' then wall[idx] := true; end if;
+      if c in ('.', '*', '+') then goal[idx] := true; end if;
+      if c in ('$', '*') then box[idx] := true; end if;
+      if c in ('@', '+') then pl := idx; end if;
+    end loop;
+  end loop;
+  valid := true;
+  for i in 1..length(p_moves) loop
+    m := substr(p_moves, i, 1);
+    dx := case m when 'l' then -1 when 'r' then 1 else 0 end;
+    dy := case m when 'u' then -1 when 'd' then 1 else 0 end;
+    px := (pl - 1) % w; py := (pl - 1) / w; nx := px + dx; ny := py + dy;
+    if nx < 0 or nx >= w or ny < 0 or ny >= h then valid := false; exit; end if;
+    nidx := ny * w + nx + 1;
+    if wall[nidx] then valid := false; exit; end if;
+    if box[nidx] then
+      bxx := nx + dx; byy := ny + dy;
+      if bxx < 0 or bxx >= w or byy < 0 or byy >= h then valid := false; exit; end if;
+      bidx := byy * w + bxx + 1;
+      if wall[bidx] or box[bidx] then valid := false; exit; end if;
+      box[nidx] := false; box[bidx] := true;
+    end if;
+    pl := nidx;
+  end loop;
+  solved := valid and box = goal;
+end $$;
+
+create or replace function public.box_start(p_level int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := public._uid(); s public.game_sessions;
+begin
+  if not exists (select 1 from public.box_levels where id = p_level) then raise exception 'unknown level'; end if;
+  if (select count(*) from public.game_sessions where user_id = uid and started_at > now() - interval '1 minute') > 40 then
+    raise exception 'slow down';
+  end if;
+  update public.game_sessions set status = 'abandoned' where user_id = uid and game = 'box' and status = 'open';
+  insert into public.game_sessions (user_id, game, tries) values (uid, 'box', p_level) returning * into s;
+  return jsonb_build_object('id', s.id, 'level', p_level);
+end $$;
+
+-- Send the moves (u d l r) that solved the level. The database walks through them itself.
+create or replace function public.box_submit(p_session uuid, p_moves text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := public._uid(); s public.game_sessions; r record; lv public.box_levels; n int; got int := 0; was boolean;
+begin
+  select * into s from public.game_sessions where id = p_session and user_id = uid for update;
+  if not found or s.status <> 'open' or s.game <> 'box' then raise exception 'no such game'; end if;
+  if p_moves is null or length(p_moves) > 3000 or p_moves !~ '^[udlr]+$' then raise exception 'bad moves'; end if;
+  if clock_timestamp() - s.started_at < length(p_moves) * interval '60 milliseconds' then raise exception 'too fast'; end if;
+  select * into r from public._box_replay(s.tries, p_moves);
+  if not r.solved then return jsonb_build_object('solved', false); end if;
+  select * into lv from public.box_levels where id = s.tries;
+  select exists (select 1 from public.box_clears where user_id = uid and level = s.tries) into was;
+  insert into public.box_clears (user_id, level, moves) values (uid, s.tries, length(p_moves))
+    on conflict (user_id, level) do update set moves = least(public.box_clears.moves, excluded.moves), at = now();
+  select count(*) into n from public.box_clears where user_id = uid;
+  insert into public.balances (user_id, box_best) values (uid, n)
+    on conflict (user_id) do update set box_best = n, updated_at = now();
+  update public.game_sessions set status = 'done', moves = length(p_moves) where id = s.id;
+  got := public._grant(uid, 'box', 'L' || s.tries, 10 + 2 * s.tries);
+  if n >= (select count(*) from public.box_levels) then got := got + public._grant(uid, 'box', 'done', 100); end if;
+  update public.players set name = name where id = uid;
+  return jsonb_build_object('solved', true, 'first', not was, 'moves', length(p_moves), 'par', lv.par, 'cleared', n,
+                            'granted', got, 'state', public._state(uid));
+end $$;
+
 -- ---------- ranked Tic-Tac-Toe wins, paid only for real finished games (max 5 a day) ----------
 create or replace function public.claim_online(p_game uuid) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -1057,14 +1180,17 @@ end $$;
 -- ---------- permissions ----------
 revoke all on function public._uid(), public._state(uuid), public._grant(uuid, text, text, int, int),
   public._grant_game(uuid, text, int, int, int, text), public._set_best(uuid, text, int), public._players_server_fields(),
-  public._g_slide(int[]), public._g_move(int[], int, int), public._g_spawn(int[], bigint, boolean), public._g2048_replay(bigint, boolean, text) from public, anon, authenticated;
+  public._g_slide(int[]), public._g_move(int[], int, int), public._g_spawn(int[], bigint, boolean), public._g2048_replay(bigint, boolean, text),
+  public._box_replay(int, text) from public, anon, authenticated;
 revoke all on function public.my_points(), public.play_finish(uuid, int, int), public.game_start(text), public.guess_try(uuid, int),
   public.guess_hint(uuid), public.react_ready(uuid), public.react_tap(uuid), public.claim_online(uuid), public.claim_daily(text),
   public.claim_streak(int), public.claim_weekly(text), public.weekly_submit(text, int, int), public.daily_submit(text, int, int),
-  public.mem_flip(uuid, int), public.mem_peek(uuid), public.g2048_submit(uuid, text, boolean) from public, anon;
+  public.mem_flip(uuid, int), public.mem_peek(uuid), public.g2048_submit(uuid, text, boolean),
+  public.box_start(int), public.box_submit(uuid, text) from public, anon;
 grant execute on function public.my_points(), public.play_finish(uuid, int, int), public.game_start(text), public.guess_try(uuid, int),
   public.guess_hint(uuid), public.react_ready(uuid), public.react_tap(uuid), public.claim_online(uuid), public.claim_daily(text),
   public.claim_streak(int), public.claim_weekly(text), public.weekly_submit(text, int, int), public.daily_submit(text, int, int),
-  public.mem_flip(uuid, int), public.mem_peek(uuid), public.g2048_submit(uuid, text, boolean) to authenticated;
+  public.mem_flip(uuid, int), public.mem_peek(uuid), public.g2048_submit(uuid, text, boolean),
+  public.box_start(int), public.box_submit(uuid, text) to authenticated;
 
 notify pgrst, 'reload schema';

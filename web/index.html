@@ -275,7 +275,16 @@ html.light #nav button.on { color: var(--accent); }
 .shw b { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: #050505; }
 .shw u { position: absolute; bottom: 14px; width: 6px; height: 50px; background: #4a4a4a; animation: shtree 2.6s linear infinite; }
 @keyframes shwalk { to { left: 62%; } } @keyframes shtree { from { transform: translateX(160px); } to { transform: translateX(-60px); } }
+.bxa { position: absolute; inset: 0; background: #2b2433; overflow: hidden; }
+.bxa u { position: absolute; right: 18%; bottom: 20%; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(#ffd36b, rgba(255,211,107,0) 70%); animation: bxglow 1.6s ease-in-out infinite; }
+.bxa b { position: absolute; left: 20%; bottom: 20%; width: 26px; height: 26px; background: #a9722e; border: 3px solid #5e3b14; box-sizing: border-box; animation: bxpush 3s ease-in-out infinite; }
+.bxa i { position: absolute; left: 6%; bottom: 20%; width: 12px; height: 26px; background: #16101f; border-radius: 6px; animation: bxpush 3s ease-in-out infinite; }
+@keyframes bxpush { 0%,15% { transform: translateX(0); } 70%,100% { transform: translateX(150px); } } @keyframes bxglow { 50% { opacity: .35; } }
+.bxgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 10px 0; }
+.bxgrid button { margin: 0; padding: 8px 2px; min-width: 0; font-size: 18px; }
+.bxgrid small { color: #ffc928; letter-spacing: 1px; }
 </style>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <div id="sky"></div>
@@ -615,7 +624,8 @@ const BOARDS = {
   mole: ["Mole", "mole_best", false, v => v + " hits"],
   reaction: ["Reaction", "reaction_best", true, v => v + " ms"],
   g2048: ["2048", "g2048_best", false, v => v + " pts"],
-  g2048h: ["2048 Hard", "g2048h_best", false, v => v + " pts"]
+  g2048h: ["2048 Hard", "g2048h_best", false, v => v + " pts"],
+  box: ["Box Pusher", "box_best", false, v => v + " levels"]
 };
 async function loadBoard(tab) {
   const [, column, lowFirst, format] = BOARDS[tab];
@@ -639,7 +649,7 @@ async function loadBoard(tab) {
 
 const NAV = [["menu", "\u{1F3E0}", "Home"], ["games", "\u{1F3AE}", "Games"], ["compete", "\u{1F3C6}", "Compete"], ["shop", "\u{1F6CD}\uFE0F", "Shop"], ["profile", "\u{1F464}", "Profile"], ["customize", "\u{1F3A8}", "Style"]];
 const SECTION = { menu: "menu", games: "games", guess: "games", snake: "games", ttt: "games", tttmode: "games", tttroom: "games", tttplay: "games", tttsearch: "games", tttranked: "games",
-  memory: "games", breaker: "games", whack: "games", reaction: "games", "2048": "games", shadow: "games", quest: "games", boss: "games",
+  memory: "games", breaker: "games", whack: "games", reaction: "games", "2048": "games", shadow: "games", box: "games", quest: "games", boss: "games",
   compete: "compete", board: "compete", tttrank: "compete", weekly: "compete", shop: "shop", profile: "profile", awards: "profile", customize: "customize", settings: "customize" };
 function buildNav() {
   $("nav").innerHTML = NAV.map(([id, icon, label]) => `<button data-s="${id}"><span>${icon}</span>${label}</button>`).join("");
@@ -688,17 +698,18 @@ const CARDS = {
     anim: `<div class="t48"><b>2</b><b>4</b><b>8</b><b>16</b></div>` },
   shadow: { c: "#c9ced6", name: "Shadow Walk", logo: "\u{1F332}",
     anim: `<div class="shw"><u style="left:30%"></u><u style="left:60%;animation-delay:-1.3s"></u><i></i><b></b></div>` },
+  box: { c: "#e0a845", name: "Box Pusher", logo: "\u{1F4E6}", anim: '<div class="bxa"><i></i><b></b><u></u></div>' },
   quest: { c: "#ff7ad9", name: "Number Quest", logo: "\u2694\uFE0F",
     anim: `<div class="qst"><b>\u2694\uFE0F</b><i>7</i></div>` },
   boss: { c: "#ff5c5c", name: "Number Boss", logo: "\u{1F479}", anim: `<div class="eyes"><i></i><i></i></div>` }
 };
-const GAME_CAT = { guess: "puzzle", "2048": "puzzle", shadow: "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
+const GAME_CAT = { guess: "puzzle", "2048": "puzzle", shadow: "puzzle", box: "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
 function gameGrid(wins, cat = "all") {
   const card = id => {
     const k = CARDS[id];
     return `<button class="gcard" style="--c:${k.c}" onclick="show('${id}')"><div class="stage"><div class="logo">${k.logo}</div><div class="anim">${k.anim}</div></div><div class="gname">${k.name}</div></button>`;
   };
-  const ids = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "shadow", "quest"].filter(id => cat === "all" || GAME_CAT[id] === cat);
+  const ids = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "shadow", "box", "quest"].filter(id => cat === "all" || GAME_CAT[id] === cat);
   const showBoss = cat === "all" || cat === "story";
   const boss = !showBoss ? "" : bossOpen() ? card("boss")
     : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage"><div class="logo">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
@@ -706,7 +717,7 @@ function gameGrid(wins, cat = "all") {
 }
 
 // ---------- home page: featured game, events, recently played ----------
-const FEATURED_POOL = ["guess", "snake", "ttt", "memory", "breaker", "whack", "2048"];
+const FEATURED_POOL = ["guess", "snake", "ttt", "memory", "breaker", "whack", "2048", "box"];
 const FEATURED_BONUS = 25;
 const dayNumber = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 const featuredId = () => FEATURED_POOL[dayNumber() % FEATURED_POOL.length];
@@ -2239,6 +2250,156 @@ quest() {
   map();
 },
 
+box() {
+  const LV = [{"rows":["######","#   .#","#   @#","# $  #","#    #","######"],"par":10},{"rows":["#######","#   . #","#     #","#@  $ #","#   # #","#######"],"par":16},{"rows":["#######","#     #","#   $ #","# #####","#.   @#","#######"],"par":19},{"rows":["#######","# @   #","#   . #","#    .#","# $$  #","#     #","#######"],"par":20},{"rows":["#######","#@#   #","# $ $##","#.    #","#     #","#.    #","#######"],"par":31},{"rows":["#######","#@    #","#.  $##","#    ##","#     #","#.  $ #","#######"],"par":32},{"rows":["########","#      #","# $ #  #","# $    #","# ##..@#","########"],"par":42},{"rows":["########","#  ##.@#","# $$  .#","# $    #","#      #","#    . #","########"],"par":36},{"rows":["#########","#       #","#  $$ . #","# ##.   #","#  $ #. #","# @  #  #","#########"],"par":52},{"rows":["########","# .    #","# # $  #","# #$  @#","#   #. #","#.$##  #","#      #","########"],"par":55},{"rows":["########","#@# .  #","# $$# $#","#   #  #","#      #","#     .#","#    . #","########"],"par":56},{"rows":["#########","#     . #","# $  #  #","# $    @#","# $##. .#","#     # #","#########"],"par":56},{"rows":["########","#  .   #","#      #","# .    #","#  $ $ #","#####$ #","#@ .   #","########"],"par":61},{"rows":["#########","#       #","# .  $$ #","#   #   #","#.   #$ #","#      ##","#  .   @#","#########"],"par":65},{"rows":["#######","#  .  #","#$.   #","#   $ #","# @ $ #","#.$  .#","#######"],"par":31},{"rows":["########","#     .#","#  $.  #","# $$  .#","##$@##.#","##     #","########"],"par":59},{"rows":["#######","#  .  #","#$ . .#","#+$## #","# $ $ #","#     #","#######"],"par":63},{"rows":["########","#      #","#  $ $ #","# .$#$ #","#.  #@##","##. . ##","########"],"par":67},{"rows":["########","#      #","#  $$ .#","#@ #   #","#$##$. #","#.   . #","########"],"par":70},{"rows":["########","#   .. #","# .    #","# $## $#","# $ $ .#","#   @###","########"],"par":85}];
+  const N = LV.length;
+  const B = data.box = Object.assign({ cleared: {}, bonus: false }, data.box || {});
+  const nextIdx = () => { let i = 0; while (i < N && B.cleared[i + 1]) i++; return i; };
+  const starsFor = (id, m) => { const par = LV[id - 1].par; return m <= par * 1.25 ? 3 : m <= par * 1.7 ? 2 : 1; };
+  const starTxt = n => "★".repeat(n) + "☆".repeat(3 - n);
+  let sess = null, li = 0, mode = "menu", raf = 0, mv = "", hist = [], W = 0, H = 0, wall = [], goal = [], crates = [], pl = null, ts = 40, ox = 0, oy = 0, t0 = performance.now(), finished = false;
+  panel("Box Pusher", `<p>Push every crate onto a glowing spot. You can only push, never pull. Arrows or W A S D to move, Z to undo, R to restart.</p>
+    <div id="bxMenu"></div>
+    <div id="bxPlay" style="display:none">
+      <h3 id="bxTitle" style="margin:4px 0"></h3>
+      <canvas id="bx" width="480" height="480" style="width:100%;max-width:480px;height:auto;border-radius:8px;background:#0a0812;touch-action:none;display:block;margin:0 auto"></canvas>
+      <div class="pad"><button data-b="u" aria-label="Up">&#9650;</button><br><button data-b="l" aria-label="Left">&#9664;</button><button data-b="d" aria-label="Down">&#9660;</button><button data-b="r" aria-label="Right">&#9654;</button></div>
+      <p id="msg"></p>
+      <button id="bxUndo" class="y">Undo (Z)</button><button id="bxRestart" class="y">Restart (R)</button><button id="bxNext" class="g" style="display:none">Next level</button><button id="bxLevels">Levels</button>
+    </div>
+    <button onclick="show('menu')">Back</button>`);
+  const cv = $("bx"), ctx = cv.getContext("2d");
+  const D = { u: [-1, 0], d: [1, 0], l: [0, -1], r: [0, 1] };
+  const crateAt = (r, c) => crates.find(k => k.r === r && k.c === c);
+  const isWall = (r, c) => r < 0 || c < 0 || r >= H || c >= W || wall[r * W + c];
+
+  function menu() {
+    mode = "menu"; cancelAnimationFrame(raf);
+    $("bxPlay").style.display = "none"; $("bxMenu").style.display = "";
+    const nx = nextIdx(), done = Object.keys(B.cleared).length;
+    $("bxMenu").innerHTML = `<p><b>${done}/${N}</b> levels cleared.${done === N ? " You cleared them all!" : ""}</p>
+      ${nx < N ? `<button class="g" id="bxCont">Continue: level ${nx + 1}</button>` : ""}
+      <div class="bxgrid">${LV.map((_, i) => `<button data-l="${i}" ${i > nx ? "disabled" : ""}>${i > nx ? "\u{1F512}" : i + 1}<br><small>${B.cleared[i + 1] ? starTxt(starsFor(i + 1, B.cleared[i + 1])) : " "}</small></button>`).join("")}</div>`;
+    if ($("bxCont")) $("bxCont").onclick = () => load(nx);
+    $("bxMenu").querySelectorAll("[data-l]").forEach(b => b.onclick = () => load(+b.dataset.l));
+  }
+  function load(i) {
+    li = i; mode = "play"; finished = false; mv = ""; hist = []; t0 = performance.now();
+    const rows = LV[i].rows; H = rows.length; W = Math.max(...rows.map(r => r.length));
+    wall = []; goal = []; crates = []; pl = null;
+    rows.forEach((row, r) => { for (let c = 0; c < W; c++) {
+      const ch = row[c] || " "; wall[r * W + c] = ch === "#"; goal[r * W + c] = ch === "." || ch === "*" || ch === "+";
+      if (ch === "$" || ch === "*") crates.push({ r, c, x: c, y: r });
+      if (ch === "@" || ch === "+") pl = { r, c, x: c, y: r };
+    } });
+    ts = Math.floor(Math.min(480 / W, 480 / H)); ox = Math.floor((480 - ts * W) / 2); oy = Math.floor((480 - ts * H) / 2);
+    $("bxMenu").style.display = "none"; $("bxPlay").style.display = "";
+    $("bxTitle").textContent = `Level ${i + 1} of ${N}  ·  par ${LV[i].par}`;
+    $("bxNext").style.display = "none"; say("");
+    sess = null;
+    if (srvOn()) queued(() => rpc("box_start", { p_level: i + 1 }).then(s => { sess = s || null; }));
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+  }
+  const solved = () => crates.every(k => goal[k.r * W + k.c]);
+  function step(m) {
+    if (mode !== "play" || !D[m]) return false;
+    const [dr, dc] = D[m], nr = pl.r + dr, nc = pl.c + dc;
+    if (isWall(nr, nc)) return false;
+    const k = crateAt(nr, nc);
+    if (k && (isWall(nr + dr, nc + dc) || crateAt(nr + dr, nc + dc))) return false;
+    hist.push({ pl: { r: pl.r, c: pl.c }, crates: crates.map(q => ({ r: q.r, c: q.c })) });
+    if (k) { k.r += dr; k.c += dc; }
+    pl.r = nr; pl.c = nc; mv += m;
+    $("msg").textContent = `Moves: ${mv.length}`;
+    if (solved()) finish();
+    return true;
+  }
+  function undo() {
+    if (mode !== "play" || !hist.length) return;
+    const h = hist.pop(); pl.r = h.pl.r; pl.c = h.pl.c;
+    h.crates.forEach((q, i) => { crates[i].r = q.r; crates[i].c = q.c; });
+    mv = mv.slice(0, -1); $("msg").textContent = `Moves: ${mv.length}`;
+  }
+  function finish() {
+    mode = "won"; finished = true;
+    const id = li + 1, moves = mv.length, first = !B.cleared[id];
+    B.cleared[id] = Math.min(B.cleared[id] || 1e9, moves);
+    let reward = first ? 10 + 2 * id : 0;
+    if (!B.bonus && Object.keys(B.cleared).length >= N) { B.bonus = true; reward += 100; }
+    if (reward) win("box", reward, { noSrv: true }); else save();
+    report("box", { level: id, moves });
+    if (sess) { const s = sess; sess = null; queued(() => rpc("box_submit", { p_session: s.id, p_moves: mv }).then(r => { if (r && r.state) applyState(r); })); }
+    const st = starsFor(id, moves);
+    say(`Level ${id} cleared in ${moves} moves ${starTxt(st)}${reward ? ` +${reward} coins` : ""}`);
+    if (li + 1 < N) { $("bxNext").style.display = ""; }
+    if (id === N) offerShare("I cleared every Box Pusher level on Lucky Number Arcade!");
+  }
+  // ---- drawing ----
+  function frame(now) {
+    if (current !== "box") return;
+    for (const o of [pl, ...crates]) { o.x += (o.c - o.x) * 0.35; o.y += (o.r - o.y) * 0.35; }
+    draw(now); raf = requestAnimationFrame(frame);
+  }
+  function draw(now) {
+    ctx.fillStyle = "#0a0812"; ctx.fillRect(0, 0, 480, 480);
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+      const x = ox + c * ts, y = oy + r * ts;
+      if (wall[r * W + c]) {
+        ctx.fillStyle = "#4a4658"; ctx.fillRect(x, y, ts, ts);
+        ctx.fillStyle = "#615c74"; ctx.fillRect(x, y, ts, 3); ctx.fillStyle = "#2f2b3b"; ctx.fillRect(x, y + ts - 3, ts, 3);
+        ctx.strokeStyle = "#2f2b3b"; ctx.strokeRect(x + .5, y + .5, ts - 1, ts - 1);
+      } else {
+        ctx.fillStyle = (r + c) % 2 ? "#2b2433" : "#2f2737"; ctx.fillRect(x, y, ts, ts);
+      }
+    }
+    for (const k of crates) {
+      const x = ox + k.x * ts + 3, y = oy + k.y * ts + 3, s = ts - 6, on = goal[k.r * W + k.c];
+      ctx.fillStyle = on ? "#e0b050" : "#a9722e"; ctx.fillRect(x, y, s, s);
+      ctx.strokeStyle = on ? "#fff1b0" : "#5e3b14"; ctx.lineWidth = 3; ctx.strokeRect(x + 1.5, y + 1.5, s - 3, s - 3);
+      ctx.beginPath(); ctx.moveTo(x + 3, y + 3); ctx.lineTo(x + s - 3, y + s - 3); ctx.moveTo(x + s - 3, y + 3); ctx.lineTo(x + 3, y + s - 3); ctx.lineWidth = 2; ctx.stroke();
+    }
+    // the player: a small figure holding a lantern
+    const px = ox + pl.x * ts + ts / 2, py = oy + pl.y * ts + ts / 2;
+    ctx.fillStyle = "#16101f"; ctx.beginPath(); ctx.arc(px, py - ts * .12, ts * .22, 0, 7); ctx.fill();
+    ctx.fillStyle = "#16101f"; ctx.fillRect(px - ts * .16, py, ts * .32, ts * .3);
+    ctx.fillStyle = "#ffd36b"; ctx.beginPath(); ctx.arc(px + ts * .26, py + ts * .05, ts * .08, 0, 7); ctx.fill();
+    // darkness with a flickering lantern hole
+    const fl = 1 + Math.sin(now / 130) * 0.03 + Math.sin(now / 47) * 0.02, rad = ts * 3.4 * fl;
+    const g = ctx.createRadialGradient(px, py, ts * .6, px, py, rad);
+    g.addColorStop(0, "rgba(10,8,18,0)"); g.addColorStop(.6, "rgba(10,8,18,.55)"); g.addColorStop(1, "rgba(10,8,18,.9)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 480, 480);
+    // goals always glow a little so you can find them in the dark
+    ctx.globalCompositeOperation = "lighter";
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (goal[r * W + c]) {
+      const cx = ox + c * ts + ts / 2, cy = oy + r * ts + ts / 2, pulse = .5 + .25 * Math.sin(now / 400 + c + r);
+      const gg = ctx.createRadialGradient(cx, cy, 1, cx, cy, ts * .6);
+      gg.addColorStop(0, `rgba(255,214,90,${.55 * pulse + .2})`); gg.addColorStop(1, "rgba(255,214,90,0)");
+      ctx.fillStyle = gg; ctx.fillRect(cx - ts, cy - ts, ts * 2, ts * 2);
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+  // ---- controls ----
+  const KEYMAP = { ArrowUp: "u", ArrowDown: "d", ArrowLeft: "l", ArrowRight: "r", w: "u", W: "u", s: "d", S: "d", a: "l", A: "l", d: "r", D: "r" };
+  keys = key => {
+    if (key === "z" || key === "Z") return undo();
+    if (key === "r" || key === "R") { if (mode === "play" || mode === "won") load(li); return; }
+    if (KEYMAP[key]) step(KEYMAP[key]);
+  };
+  app.querySelectorAll("[data-b]").forEach(b => b.onclick = () => step(b.dataset.b));
+  $("bxUndo").onclick = undo; $("bxRestart").onclick = () => load(li);
+  $("bxNext").onclick = () => load(li + 1); $("bxLevels").onclick = menu;
+  let sx = 0, sy = 0;
+  cv.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  cv.addEventListener("touchend", e => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    step(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "r" : "l") : (dy > 0 ? "d" : "u"));
+  }, { passive: true });
+  cleanup = () => { cancelAnimationFrame(raf); mode = "gone"; };
+  if (window.__t) window.__t.bx = { load, step, undo, get mv() { return mv; }, get mode() { return mode; }, get sess() { return sess; }, B };
+  menu();
+},
+
 shadow() {
   let sess = null;
   const VW = 560, VH = 320, CAMY = 130, G = 380;
@@ -2591,7 +2752,7 @@ boss() {
 document.addEventListener("keydown", e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || "");
   if ((e.key === "m" || e.key === "M") && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { toggleMusic(); return; }
-  if (keys && (e.key === " " || e.key.startsWith("Arrow") || "wasdWASD".includes(e.key))) { e.preventDefault(); keys(e.key); }
+  if (keys && (e.key === " " || e.key.startsWith("Arrow") || (e.key.length === 1 && "wasdWASDzZrR".includes(e.key)))) { e.preventDefault(); keys(e.key); }
 });
 data.points = data.points || 0; data.best = data.best || {};
 data.best.brick = data.best.brick || 0; data.best.mole = data.best.mole || 0;

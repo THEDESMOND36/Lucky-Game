@@ -11,6 +11,7 @@ A free neon arcade of number games. Play it in your browser or download the Wind
 - **Memory Match**, **Brick Breaker**, **Whack-a-Mole**, **Reaction Rush**
 - **2048** - classic and a hard mode with stone blocks
 - **Shadow Walk** - a quiet black-and-white puzzle platformer in 5 levels
+- **Box Pusher** - a lantern-lit crate-pushing puzzle with 20 levels, undo and stars (web only). The database replays your moves to check each solution
 - **Number Quest** - a funny number-guessing adventure, chapter 1
 - **Number Boss** - unlocked after winning the first three games
 
@@ -21,7 +22,7 @@ A free neon arcade of number games. Play it in your browser or download the Wind
 - Player of the Day, trending games and event banners
 - Shop with avatars, 12 themes, 7 backgrounds, 5 music tracks, titles and effects
 - Settings: sound, music, light or dark theme, reduced animations and a keyboard guide
-- Server-held points: once you join the leaderboard, the database decides your points. It judges Sneaky Number, the Number Boss, Reaction Rush and Memory Match itself, replays every 2048 game to check the score, pays ranked Tic-Tac-Toe wins only for real finished games, and limits what the other games can earn
+- Server-held points: once you join the leaderboard, the database decides your points. It judges Sneaky Number, the Number Boss, Reaction Rush and Memory Match itself, replays every 2048 game to check the score, pays ranked Tic-Tac-Toe wins only for real finished games, times every other game itself and refuses results faster than a person could play
 
 ## Project layout
 - `web/` - the website (one `index.html`, plus `config.js` and the Supabase SQL files)
@@ -33,7 +34,7 @@ A free neon arcade of number games. Play it in your browser or download the Wind
 3. Put your project URL and publishable key in `web/config.js`.
 4. Deploy the `web` folder (for example on Vercel with Root Directory `web`).
 
-`web/supabase_cleanup.sql` helps you remove test accounts before launch.
+`web/supabase_cleanup.sql` helps you remove test accounts before launch, and `web/supabase_review.sql` lists suspicious players.
 
 ## Run the desktop app
 You need Python 3 with Tkinter. No other packages are required.
