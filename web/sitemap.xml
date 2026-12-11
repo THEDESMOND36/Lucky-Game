@@ -1,6 +1,15 @@
-<urlset
-xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url>
-<loc>https://lucky-game-web.vercel.app/</loc>
-</url>
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://lucky-game-web.vercel.app/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/2048/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/box-pusher/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/shadow-walk/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/number-quest/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/sneaky-number/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/number-snake/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/tic-tac-toe/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/memory-match/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/brick-breaker/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/whack-a-mole/</loc></url>
+  <url><loc>https://lucky-game-web.vercel.app/reaction-rush/</loc></url>
 </urlset>

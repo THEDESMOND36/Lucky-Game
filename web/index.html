@@ -3,13 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lucky Number Arcade — Esports Pro Layout</title>
-<meta name="description" content="Play free number games online: 2048, Number Quest, Shadow Walk, Snake, Tic-Tac-Toe with ranked multiplayer, weekly tournaments and daily challenges. No download needed.">
+<title>Lucky Number Arcade - free browser games: 2048, Box Pusher, Snake and more</title>
+<meta name="description" content="Play free browser games: 2048, Box Pusher, Number Snake, Shadow Walk, ranked Tic-Tac-Toe and more. Daily challenges, weekly tournaments and leaderboards. No download needed.">
 <meta name="theme-color" content="#0a1019">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Lucky Number Arcade - free games, daily challenges and weekly tournaments">
+<meta property="og:title" content="Lucky Number Arcade - free browser games, daily challenges and weekly tournaments">
+<link rel="canonical" href="https://lucky-game-web.vercel.app/">
+<meta property="og:url" content="https://lucky-game-web.vercel.app/">
+<meta property="og:image" content="https://lucky-game-web.vercel.app/og.png">
 <meta property="og:description" content="A free neon arcade with 2048, a story quest, a shadow platformer, ranked Tic-Tac-Toe and more. Play in your browser.">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%B2%3C/text%3E%3C/svg%3E">
 <style>
 * { box-sizing: border-box; }
@@ -331,6 +334,7 @@ input,select,textarea{background:#0b1420!important;color:#fff!important;border:1
 .bxgrid button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .bxgrid small{color:#ffc928!important;min-height:1em;display:block}
 </style>
+<style id="about-css">#about{margin:0 28px 70px 230px;padding:0 24px;max-width:1320px;color:#9eafc1;font-size:14px;line-height:1.7}#about h2{font-size:18px!important;color:#c9d6e3!important}#about a{color:#b7ff4a;text-decoration:none}#about ul{padding-left:18px}@media(max-width:900px){#about{margin:0 10px 80px 76px;padding:0 10px}}@media(max-width:650px){#about{margin:0 0 90px;padding:0 16px}}</style>
 </head>
 <body>
 <div id="sky"></div>
@@ -339,6 +343,7 @@ input,select,textarea{background:#0b1420!important;color:#fff!important;border:1
 <nav id="nav" aria-label="Main sections"></nav>
 <aside class="side" id="sideL" aria-label="Highlights"></aside>
 <main id="app"></main>
+<section id="about"><h2>Free browser games, no download</h2><p>Lucky Number Arcade is a free collection of puzzle and arcade games you can play in your browser on a phone or computer. Win coins, finish daily challenges, and climb weekly tournaments and global leaderboards.</p><ul><li><a href="/2048/"><b>2048</b></a> - Play 2048 free in your browser. Slide and merge tiles to reach 2048, with a Hard mode, daily bonus and an online leaderboard.</li><li><a href="/box-pusher/"><b>Box Pusher</b></a> - Play Box Pusher free online: 20 crate-pushing puzzle levels in a dark room lit by a lantern. Undo moves, earn stars and climb the leaderboard.</li><li><a href="/shadow-walk/"><b>Shadow Walk</b></a> - Shadow Walk is a quiet black and white puzzle platformer with 5 levels. Play free in your browser, no download needed.</li><li><a href="/number-quest/"><b>Number Quest</b></a> - Number Quest is a story adventure built on number puzzles. Play chapter 1 free in your browser.</li><li><a href="/sneaky-number/"><b>Sneaky Number</b></a> - Sneaky Number is a free number guessing game with hints and limited tries. Beat the hidden number and win coins.</li><li><a href="/number-snake/"><b>Number Snake</b></a> - Play Number Snake free online. Guide the snake, eat numbers, grow longer and beat your best score.</li><li><a href="/tic-tac-toe/"><b>Vanishing Tic-Tac-Toe</b></a> - Play Vanishing Tic-Tac-Toe free: older marks disappear as you play. Challenge the computer or play ranked matches against real players.</li><li><a href="/memory-match/"><b>Memory Match</b></a> - Memory Match is a free card matching game. Flip cards, find the pairs and clear the board in as few moves as you can.</li><li><a href="/brick-breaker/"><b>Brick Breaker</b></a> - Play Brick Breaker free in your browser. Bounce the ball, smash every brick and keep it from falling.</li><li><a href="/whack-a-mole/"><b>Whack-a-Mole</b></a> - Whack-a-Mole is a free reflex game. Hit as many moles as you can before time runs out.</li><li><a href="/reaction-rush/"><b>Reaction Rush</b></a> - Test your reaction time in Reaction Rush. Tap the moment the screen changes and see how fast you really are.</li></ul></section>
 <aside class="side" id="sideR" aria-label="Trending"></aside>
 <div id="toast" role="status"></div>
 <script src="config.js"></script>
@@ -2796,6 +2801,7 @@ if (data.wins.length) unlock("first_win");
 if (data.wins.includes("ttt")) unlock("tactician");
 if (data.wins.includes("boss")) unlock("boss");
 buildNav(); buildSky(equippedItem("bg").key); applyTheme(); save(); Sound.hook(); show("menu");
+const deep = location.hash.slice(1); if (deep && deep !== "menu" && screens[deep]) show(deep);
 // inline onclick="show(...)" buttons are the only thing the page needs from outside
 window.show = show;
 })();
