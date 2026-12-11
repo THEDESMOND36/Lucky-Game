@@ -564,17 +564,42 @@ const badgeRow = () => (data.badges || []).slice(-12).reverse().map(b =>
 
 // ---------- score sharing ----------
 function siteLink() { return location.protocol.startsWith("http") ? location.origin + location.pathname : ""; }
-function offerShare(text) {
+let challenge = null;
+const UNIT = { guess: "tries", memory: "moves", reaction: "ms" };
+function challengeLink(o) {
+  const base = siteLink(); if (!base) return "";
+  const who = data.profile && data.profile.name ? data.profile.name.slice(0, 20) : "";
+  return `${base}#${o.game}&s=${Math.round(o.score)}&d=${o.low ? "l" : "h"}${o.mode ? "&m=" + o.mode : ""}${who ? "&n=" + encodeURIComponent(who) : ""}`;
+}
+function checkChallenge(o) {
+  const c = challenge;
+  if (!c || c.game !== o.game || (c.mode || "") !== (o.mode || "")) return;
+  const name = c.from || "your friend", beat = c.low ? o.score < c.score : o.score > c.score;
+  if (beat) { notify(`You beat ${name}'s score of ${c.score}${UNIT[c.game] ? " " + UNIT[c.game] : ""}!`); challenge = null; }
+  else notify(`${name} scored ${c.score}${UNIT[c.game] ? " " + UNIT[c.game] : ""}. Keep trying!`);
+}
+function showChallengeBanner() {
+  const box = document.querySelector(".panel");
+  if (!box || !challenge) return;
+  const d = document.createElement("div");
+  d.id = "chBanner"; d.className = "banner"; d.style.setProperty("--c", "#b7ff4a");
+  const b = document.createElement("b"); b.textContent = challenge.from || "A friend";
+  d.append(b, ` challenged you! ${challenge.low ? "Can you do better than" : "Can you beat"} ${challenge.score}${UNIT[challenge.game] ? " " + UNIT[challenge.game] : ""}${challenge.mode === "h" ? " in Hard mode" : ""}?`);
+  box.prepend(d);
+}
+function offerShare(text, o) {
   const box = document.querySelector(".panel");
   if (!box) return;
+  if (o && o.game) checkChallenge(o);
+  const label = o && o.game ? "Challenge a friend" : "Share my score";
   const old = $("shareBox"); if (old) old.remove();
   const wrap = document.createElement("div");
   wrap.id = "shareBox";
   const b = document.createElement("button");
-  b.className = "o"; b.textContent = "Share my score";
-  const reset = () => setTimeout(() => { b.textContent = "Share my score"; }, 2500);
+  b.className = "o"; b.textContent = label;
+  const reset = () => setTimeout(() => { b.textContent = label; }, 2500);
   b.onclick = async () => {
-    const link = siteLink();
+    const link = o && o.game ? challengeLink(o) : siteLink();
     try {
       if (navigator.share) { await navigator.share({ text, url: link || undefined }); return; }
       await navigator.clipboard.writeText(link ? text + " " + link : text);
@@ -1488,7 +1513,7 @@ menu() {
   panel("Sneaky Number", `<p>Guess 1 to 50. After every 3 wrong guesses the number moves!</p>${FORM}
     <p id="range"></p><button class="y" id="hint">${hintLabel()}</button><button onclick="show('guess')">New Game</button>`);
   const range = () => { $("range").textContent = `Range: ${low} to ${high} | Tries: ${tries}`; };
-  const share = () => offerShare(`I guessed the sneaky number in ${tries} ${tries === 1 ? "try" : "tries"} on Lucky Number Arcade! Can you beat me?`);
+  const share = () => offerShare(`I guessed the sneaky number in ${tries} ${tries === 1 ? "try" : "tries"} on Lucky Number Arcade! Can you beat me?`, { game: "guess", score: tries, low: true });
   cleanup = () => { gone = true; };
   // Signed in: the database holds the secret number and judges every guess. Otherwise the game runs here.
   if (srvOn()) rpc("game_start", { p_game: "guess" }).then(s => { if (!gone) S = s; }).catch(() => {});
@@ -1596,7 +1621,7 @@ snake() {
         if (bonus) { data.daily = today; data.coins += 30; data.points += 30; save(); }
         awardRun(bonus);
         draw(); if (bonus) say("Daily lucky number! +30 coins");
-        if (score > 0) offerShare(`I scored ${score} in Number Snake on Lucky Number Arcade! Can you beat me?`);
+        if (score > 0) offerShare(`I scored ${score} in Number Snake on Lucky Number Arcade! Can you beat me?`, { game: "snake", score });
         return;
       }
       body = [[x, y], ...rest];
@@ -1935,7 +1960,7 @@ memory() {
     rpc("game_start", { p_game: "memory" }).then(s => { if (!gone) S = s; }).catch(() => {})
       .then(() => { if (!gone) { busy = false; say("Moves: 0"); } });
   }
-  const share = () => offerShare(`I cleared Memory Match in ${count} moves on Lucky Number Arcade! Can you beat me?`);
+  const share = () => offerShare(`I cleared Memory Match in ${count} moves on Lucky Number Arcade! Can you beat me?`, { game: "memory", score: count, low: true });
   cards.forEach((c, i) => c.onclick = async () => {
     if (busy || done.has(i) || open.includes(i)) return;
     if (S) {
@@ -2004,10 +2029,10 @@ breaker() {
     if (won) {
       win("breaker", 50, { noSrv: true }); playFinish(sess, score);
       say("YOU CLEARED THE ARCADE! +50 coins");
-      offerShare(`I cleared Brick Breaker on Lucky Number Arcade with ${score} points!`);
+      offerShare(`I cleared Brick Breaker on Lucky Number Arcade with ${score} points!`, { game: "breaker", score });
     } else {
       say(`Game over! Final score: ${score}. Try again!`);
-      if (score > 0) offerShare(`I scored ${score} in Brick Breaker on Lucky Number Arcade!`);
+      if (score > 0) offerShare(`I scored ${score} in Brick Breaker on Lucky Number Arcade!`, { game: "breaker", score });
     }
   }
   function step(){if(over)return;paddle=Math.max(0,Math.min(320,paddle+move*6));ball.x+=ball.dx;ball.y+=ball.dy;if(ball.x<7||ball.x>393)ball.dx*=-1;if(ball.y<7)ball.dy=Math.abs(ball.dy);if(ball.y+7>=280&&ball.x>=paddle&&ball.x<=paddle+80&&ball.dy>0){ball.dy=-Math.abs(ball.dy);ball.dx=Math.max(-6,Math.min(6,ball.dx+(ball.x-(paddle+40))/18));}for(const b of bricks){if(b.on&&ball.x+7>b.x&&ball.x-7<b.x+b.w&&ball.y+7>b.y&&ball.y-7<b.y+b.h){b.on=false;ball.dy*=-1;score+=10;break;}}if(ball.y>307)return end(false);if(bricks.every(b=>!b.on))return end(true);draw();timer=setTimeout(step,16);}
@@ -2110,7 +2135,7 @@ breaker() {
     report("2048", { score, tile: top, hard });
     checkpoint(true); S = null;
     say(`${text} Score ${score}, best tile ${top}.`);
-    if (score > 0) offerShare(`I scored ${score} in ${hard ? "Hard " : ""}2048 on Lucky Number Arcade! Can you beat it?`);
+    if (score > 0) offerShare(`I scored ${score} in ${hard ? "Hard " : ""}2048 on Lucky Number Arcade! Can you beat it?`, { game: "2048", score, mode: hard ? "h" : "" });
   }
   function go(dir) {
     if (over || !started) return;
@@ -2703,8 +2728,8 @@ whack() {
   function draw(){holes.forEach((b,i)=>{b.textContent=i===active?"🐹":"·";b.style.fontSize="38px";b.style.background=i===active?"#ffc928":"#2c2466";});say(`Score: ${score} | Hit the mole!`);$("clock").textContent=seconds;}
   holes.forEach((b,i)=>b.onclick=()=>{if(over)return;if(i===active){score++;active=rand(0,8);draw();}else say("Miss! Keep watching.");});
   function tick(){if(over)return;if(seconds<=0){over=true;holes.forEach(b=>b.disabled=true);report("whack", { score });
-    if(score>=10){win("whack",35,{noSrv:true});playFinish(sess,score);say(`Time! You scored ${score}. +35 coins`);offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`);}
-    else { say(`Time's up! You scored ${score}. Try for 10 to earn coins.`); if(score > 0) offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`); }
+    if(score>=10){win("whack",35,{noSrv:true});playFinish(sess,score);say(`Time! You scored ${score}. +35 coins`);offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`, { game: "whack", score });}
+    else { say(`Time's up! You scored ${score}. Try for 10 to earn coins.`); if(score > 0) offerShare(`I scored ${score} in Whack-a-Mole on Lucky Number Arcade!`, { game: "whack", score }); }
     return;}seconds--;draw();timer=setTimeout(tick,1000);}
   draw();timer=setTimeout(tick,1000);
 },
@@ -2721,7 +2746,7 @@ reaction() {
   };
   const finish = (ms, fromServer) => {
     $("result").textContent = `Your reaction time: ${ms} ms`; report("reaction", { ms });
-    if (ms < 350) { win("reaction", 25, { noSrv: true }); say("Lightning reflexes! +25 coins"); offerShare(`My Reaction Rush time was ${ms} ms on Lucky Number Arcade!`); }
+    if (ms < 350) { win("reaction", 25, { noSrv: true }); say("Lightning reflexes! +25 coins"); offerShare(`My Reaction Rush time was ${ms} ms on Lucky Number Arcade!`, { game: "reaction", score: ms, low: true }); }
     else say("Nice try! Get under 350 ms to earn coins.");
   };
   b.onclick = async () => {
@@ -2801,7 +2826,12 @@ if (data.wins.length) unlock("first_win");
 if (data.wins.includes("ttt")) unlock("tactician");
 if (data.wins.includes("boss")) unlock("boss");
 buildNav(); buildSky(equippedItem("bg").key); applyTheme(); save(); Sound.hook(); show("menu");
-const deep = location.hash.slice(1); if (deep && deep !== "menu" && screens[deep]) show(deep);
+const hp = location.hash.slice(1).split("&"), deep = hp[0];
+if (deep && deep !== "menu" && screens[deep]) {
+  const q = new URLSearchParams(hp.slice(1).join("&")), sc = Number(q.get("s"));
+  if (sc > 0 && sc < 1e7) challenge = { game: deep, score: Math.round(sc), low: q.get("d") === "l", from: (q.get("n") || "").slice(0, 20), mode: q.get("m") === "h" ? "h" : "" };
+  show(deep); showChallengeBanner();
+}
 // inline onclick="show(...)" buttons are the only thing the page needs from outside
 window.show = show;
 })();
