@@ -315,10 +315,26 @@ input,select,textarea{background:#0b1420!important;color:#fff!important;border:1
 @media(max-width:650px){header{height:58px;padding:8px 10px!important}#nav{top:auto;bottom:0;left:0;right:0;width:auto;height:62px;flex-direction:row;justify-content:space-around;padding:4px!important;border-right:0;border-top:1px solid #2b3b4e}#nav button{flex:1;display:flex;flex-direction:column;gap:0;font-size:9px!important;padding:4px 1px!important}#nav button span{font-size:16px}main,#app{margin:0!important;padding:18px 12px 84px!important}.ep-welcome{display:block}.ep-welcome>div:last-child{margin-top:12px}.ep-feature{grid-template-columns:1fr 100px;padding:16px}.ep-art{height:110px;font-size:45px!important}.ep-rail{grid-template-columns:1fr}.ep-recent{grid-template-columns:repeat(2,minmax(0,1fr))}.ep-footer{flex-direction:column}}
 
 </style>
+<style id="fixes">
+.brand{color:#f2f6fa;font:800 16px Inter,sans-serif;letter-spacing:-.3px}
+.ep-feature .ep-art{display:flex;align-items:center;justify-content:center;min-height:150px;font-size:76px!important;line-height:1;padding:0!important;color:#fff!important;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--c) 38%,#142030),#0d1622 75%)!important;border:1px solid var(--c)!important;box-shadow:0 0 26px color-mix(in srgb,var(--c) 40%,transparent)!important;cursor:pointer}
+.ep-banner{background:#141f2d!important;border:1px solid var(--c)!important;border-left:4px solid var(--c)!important;border-radius:10px;margin:0 0 18px!important;color:#eaf1f8!important}
+.ep-banner b{text-shadow:none!important}
+.hub{background:#182536!important;color:#eaf1f8!important;border:1px solid #34495f!important;border-left:4px solid #b7ff4a!important;padding:14px 16px!important;font-size:15px!important}
+.hub small{color:#9eafc1!important;opacity:1!important;font-weight:500}
+.hub.y{border-left-color:#ffc928!important}.hub.g{border-left-color:#4ade80!important}.hub.p{border-left-color:#ff6fb5!important}.hub.v{border-left-color:#b27bff!important}
+.hub:hover{background:#1e2f43!important;border-color:#4a6a8a!important}
+.bxgrid button{background:#182536!important;color:#eaf1f8!important;border:1px solid #34495f!important;font-size:19px!important;font-weight:800!important;padding:12px 2px!important}
+.bxgrid button:not([disabled]):hover{border-color:#b7ff4a!important;background:#1e3043!important}
+.bxgrid button:not([disabled]){border-color:#b7ff4a!important}
+.bxgrid button[disabled]{opacity:.4}
+.bxgrid button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.bxgrid small{color:#ffc928!important;min-height:1em;display:block}
+</style>
 </head>
 <body>
 <div id="sky"></div>
-<header><button class="y" onclick="show('menu')">Home</button><div class="mid"><button class="icon g" id="musicBtn" aria-label="Music on or off">&#127925;</button><button class="icon v" onclick="show('settings')" aria-label="Settings">&#9881;&#65039;</button></div><div class="btn v" id="coins"></div></header>
+<header><b class="brand">Lucky Number Arcade</b><div class="mid"><button class="icon g" id="musicBtn" aria-label="Music on or off">&#127925;</button><button class="icon v" onclick="show('settings')" aria-label="Settings">&#9881;&#65039;</button></div><div class="btn v" id="coins"></div></header>
 <noscript><p style="padding:20px;color:#fff">Lucky Number Arcade needs JavaScript to run. Please turn it on in your browser.</p></noscript>
 <nav id="nav" aria-label="Main sections"></nav>
 <aside class="side" id="sideL" aria-label="Highlights"></aside>
@@ -1455,7 +1471,8 @@ menu() {
  const recent=(data.recent||[]).filter(id=>CARDS[id]);
  const wins=["guess","snake","ttt"].filter(g=>data.wins.includes(g)).length;
  app.innerHTML=`<section class="ep-welcome"><div><small>YOUR ARCADE HUB</small><h1>Ready for your next match?</h1><p>Pick a game, complete today's challenge and climb the leaderboard.</p></div><div><button onclick="show('games')">Explore games →</button><button class="ep-alt" onclick="show('board')">Leaderboard</button></div></section>
- <section class="ep-layout"><div class="ep-main"><article class="ep-feature"><div><small>GAME OF THE DAY</small><h2>${fk.name}</h2><p>${claimed?"Daily bonus claimed":`Play today for up to ${FEATURED_BONUS} bonus coins.`}</p><button onclick="show('${fid}')">Play featured game →</button></div><button class="ep-art" onclick="show('${fid}')">${fk.logo}</button></article>
+ ${events.map(e=>`<div class="banner ep-banner" style="--c:${e.color}"><b>${e.name}</b> &middot; ${e.text}</div>`).join("")}
+ <section class="ep-layout"><div class="ep-main"><article class="ep-feature"><div><small>GAME OF THE DAY</small><h2>${fk.name}</h2><p>${claimed?"Daily bonus claimed":`Play today for up to ${FEATURED_BONUS} bonus coins.`}</p><button onclick="show('${fid}')">Play featured game →</button></div><button class="ep-art" style="--c:${fk.c}" onclick="show('${fid}')" aria-label="Play ${fk.name}">${fk.logo}</button></article>
  ${recent.length?`<section class="ep-block"><header><h2>Continue playing</h2><button class="ep-link" onclick="show('games')">View all →</button></header><div class="ep-recent">${recent.slice(0,4).map(id=>`<button onclick="show('${id}')"><b>${CARDS[id].logo}</b>${CARDS[id].name}<small>Continue →</small></button>`).join("")}</div></section>`:""}
  <section class="ep-block"><header><h2>Popular games</h2><button class="ep-link" onclick="show('games')">Full library →</button></header>${gameGrid(wins,"all")}</section></div>
  <aside class="ep-rail"><section class="ep-box"><small>DAILY PROGRESS</small><h2>Today's missions</h2>${dailyCard()}</section><section class="ep-box"><small>PLAYER STATS</small><div class="ep-stat"><b>${data.coins}</b><span>Coins</span></div><div class="ep-stat"><b>${data.points||0}</b><span>Points</span></div><button class="ep-alt ep-full" onclick="show('profile')">Open profile</button></section><section class="ep-box"><small>COMPETITIVE HUB</small><h2>Climb the ranks</h2><p>Compare your best scores with other players.</p><button class="ep-full" onclick="show('compete')">Open competitions</button><button class="ep-alt ep-full" onclick="show('board')">Global leaderboard</button></section>${events.map(e=>`<section class="ep-box"><small>LIVE EVENT</small><h2>${e.name}</h2><p>${e.text}</p></section>`).join("")}</aside></section>
@@ -1652,7 +1669,7 @@ tttroom() {
 },
 
 games(cat="all") {
- const CATS={all:"All games",puzzle:"Puzzle",action:"Action",strategy:"Strategy",story:"Adventure"};
+ const CATS={all:"All games",puzzle:"Puzzle",action:"Action",strategy:"Strategy",story:"Story"};
  const wins=["guess","snake","ttt"].filter(g=>data.wins.includes(g)).length;
  panel("Game Library",`<div class="ep-library-head"><div><small>THE ARCADE COLLECTION</small><h2>Choose your next challenge</h2><p>Browse the collection by game style.</p></div><b>${Object.keys(CARDS).length}<small>GAMES</small></b></div><div class="tabs cats">${Object.entries(CATS).map(([k,v])=>`<button data-c="${k}" class="${k===cat?"on":""}">${v}</button>`).join("")}</div>${gameGrid(wins,cat)}`);
  app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>screens.games(b.dataset.c));
