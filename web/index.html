@@ -335,6 +335,23 @@ input,select,textarea{background:#0b1420!important;color:#fff!important;border:1
 .bxgrid small{color:#ffc928!important;min-height:1em;display:block}
 </style>
 <style id="about-css">#about{margin:0 28px 70px 230px;padding:0 24px;max-width:1320px;color:#9eafc1;font-size:14px;line-height:1.7}#about h2{font-size:18px!important;color:#c9d6e3!important}#about a{color:#b7ff4a;text-decoration:none}#about ul{padding-left:18px}@media(max-width:900px){#about{margin:0 10px 80px 76px;padding:0 10px}}@media(max-width:650px){#about{margin:0 0 90px;padding:0 16px}}</style>
+<style id="portal-css">
+.pt-search{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 18px}
+.pt-search input{flex:1 1 260px;max-width:460px;padding:12px 16px!important;font-size:15px!important;border-radius:999px!important}
+.pt-search .tabs{margin:0;display:flex;flex-wrap:wrap;gap:8px}
+.pt-top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-bottom:6px}
+.pt-feat{min-height:0!important;padding:20px!important;grid-template-columns:1fr 130px!important}.pt-feat .ep-art{min-height:110px!important;font-size:56px!important}
+.pt-miss{padding:14px 16px!important}.pt-miss .panel{padding:0!important}
+.pt-stats{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;color:#9eafc1;font-size:13px}.pt-stats b{color:#b7ff4a;font-size:16px}.pt-stats button{padding:7px 12px!important;margin-left:auto}.pt-stats button+button{margin-left:0}
+.pt-empty{color:#9eafc1;padding:30px 0}
+.gcard .fav{position:absolute;top:8px;right:8px;z-index:3;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(10,16,25,.7);color:#cfd8e3;font-size:17px;line-height:1;cursor:pointer}
+.gcard .fav.on{color:#ff6b8b}.gcard .fav:hover{background:rgba(10,16,25,.95)}
+.newb{position:absolute;top:8px;left:8px;z-index:3;padding:2px 8px;border-radius:99px;background:#b7ff4a;color:#10170b;font:800 10px Inter,sans-serif;letter-spacing:1px;font-style:normal}
+.ep-block .games{grid-template-columns:repeat(auto-fill,minmax(165px,1fr))!important}
+@media(max-width:900px){.pt-top{display:contents}.pt-search input{max-width:none}#app{display:flex;flex-direction:column}.pt-search{order:1}.ep-banner{order:2}.pt-feat{order:3;margin-bottom:6px}#gsections{order:4}.pt-miss{order:5;margin-top:24px}.ep-footer{order:6}}
+@media(max-width:650px){.pt-search .tabs{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px}.pt-search .tabs button{flex:none}}
+@media(max-width:650px){.ep-block .games{grid-template-columns:repeat(2,1fr)!important}}
+</style>
 </head>
 <body>
 <div id="sky"></div>
@@ -346,7 +363,7 @@ input,select,textarea{background:#0b1420!important;color:#fff!important;border:1
 <section id="about"><h2>Free browser games, no download</h2><p>Lucky Number Arcade is a free collection of puzzle and arcade games you can play in your browser on a phone or computer. Win coins, finish daily challenges, and climb weekly tournaments and global leaderboards.</p><ul><li><a href="/2048/"><b>2048</b></a> - Play 2048 free in your browser. Slide and merge tiles to reach 2048, with a Hard mode, daily bonus and an online leaderboard.</li><li><a href="/box-pusher/"><b>Box Pusher</b></a> - Play Box Pusher free online: 20 crate-pushing puzzle levels in a dark room lit by a lantern. Undo moves, earn stars and climb the leaderboard.</li><li><a href="/shadow-walk/"><b>Shadow Walk</b></a> - Shadow Walk is a quiet black and white puzzle platformer with 5 levels. Play free in your browser, no download needed.</li><li><a href="/number-quest/"><b>Number Quest</b></a> - Number Quest is a story adventure built on number puzzles. Play chapter 1 free in your browser.</li><li><a href="/sneaky-number/"><b>Sneaky Number</b></a> - Sneaky Number is a free number guessing game with hints and limited tries. Beat the hidden number and win coins.</li><li><a href="/number-snake/"><b>Number Snake</b></a> - Play Number Snake free online. Guide the snake, eat numbers, grow longer and beat your best score.</li><li><a href="/tic-tac-toe/"><b>Vanishing Tic-Tac-Toe</b></a> - Play Vanishing Tic-Tac-Toe free: older marks disappear as you play. Challenge the computer or play ranked matches against real players.</li><li><a href="/memory-match/"><b>Memory Match</b></a> - Memory Match is a free card matching game. Flip cards, find the pairs and clear the board in as few moves as you can.</li><li><a href="/brick-breaker/"><b>Brick Breaker</b></a> - Play Brick Breaker free in your browser. Bounce the ball, smash every brick and keep it from falling.</li><li><a href="/whack-a-mole/"><b>Whack-a-Mole</b></a> - Whack-a-Mole is a free reflex game. Hit as many moles as you can before time runs out.</li><li><a href="/reaction-rush/"><b>Reaction Rush</b></a> - Test your reaction time in Reaction Rush. Tap the moment the screen changes and see how fast you really are.</li></ul></section>
 <aside class="side" id="sideR" aria-label="Trending"></aside>
 <div id="toast" role="status"></div>
-<script src="config.js"></script>
+<script src="/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 (function () {
@@ -780,16 +797,51 @@ const CARDS = {
   boss: { c: "#ff5c5c", name: "Number Boss", logo: "\u{1F479}", anim: `<div class="eyes"><i></i><i></i></div>` }
 };
 const GAME_CAT = { guess: "puzzle", "2048": "puzzle", shadow: "puzzle", box: "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
-function gameGrid(wins, cat = "all") {
+const NEW_GAMES = ["box"];
+const ALL_IDS = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "shadow", "box", "quest"];
+const CAT_NAMES = { puzzle: "Puzzle", action: "Action", strategy: "Strategy", story: "Story" };
+const favs = () => (data.fav = (data.fav || []).filter(id => CARDS[id]));
+function toggleFav(id) {
+  const f = favs(), i = f.indexOf(id);
+  if (i >= 0) f.splice(i, 1); else f.push(id);
+  save(); show(current);
+}
+window.toggleFav = toggleFav;
+function gameGrid(wins, cat = "all", only) {
   const card = id => {
-    const k = CARDS[id];
-    return `<button class="gcard" style="--c:${k.c}" onclick="show('${id}')"><div class="stage"><div class="logo">${k.logo}</div><div class="anim">${k.anim}</div></div><div class="gname">${k.name}</div></button>`;
+    const k = CARDS[id], on = favs().includes(id);
+    return `<button class="gcard" style="--c:${k.c}" onclick="show('${id}')">${NEW_GAMES.includes(id) ? '<i class="newb">NEW</i>' : ""}<span class="fav${on ? " on" : ""}" role="button" tabindex="0" aria-label="${on ? "Remove from" : "Add to"} favourites" onclick="event.stopPropagation();toggleFav('${id}')">${on ? "\u2665" : "\u2661"}</span><div class="stage"><div class="logo">${k.logo}</div><div class="anim">${k.anim}</div></div><div class="gname">${k.name}</div></button>`;
   };
-  const ids = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "shadow", "box", "quest"].filter(id => cat === "all" || GAME_CAT[id] === cat);
-  const showBoss = cat === "all" || cat === "story";
+  const ids = (only || ALL_IDS).filter(id => cat === "all" || GAME_CAT[id] === cat);
+  const showBoss = !only && (cat === "all" || cat === "story");
   const boss = !showBoss ? "" : bossOpen() ? card("boss")
     : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage"><div class="logo">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
   return `<div class="games">${ids.map(card).join("")}${boss}</div>`;
+}
+// portal-style sections shared by Home and Games: search, category chips, rows
+function portalHTML(cat, q) {
+  const wins = ["guess", "snake", "ttt"].filter(g => data.wins.includes(g)).length;
+  q = (q || "").trim().toLowerCase();
+  if (q) {
+    const hit = ALL_IDS.filter(id => CARDS[id].name.toLowerCase().includes(q) || (CAT_NAMES[GAME_CAT[id]] || "").toLowerCase().includes(q));
+    return hit.length ? `<section class="ep-block"><header><h2>Results for "${q.replace(/[<>&"]/g, "")}"</h2></header>${gameGrid(wins, "all", hit)}</section>` : `<p class="pt-empty">No games match "${q.replace(/[<>&"]/g, "")}". Try puzzle, snake or 2048.</p>`;
+  }
+  if (cat !== "all") return `<section class="ep-block"><header><h2>${CAT_NAMES[cat]} games</h2></header>${gameGrid(wins, cat)}</section>`;
+  const recent = (data.recent || []).filter(id => CARDS[id]).slice(0, 5), fv = favs();
+  const row = (title, ids) => ids.length ? `<section class="ep-block"><header><h2>${title}</h2></header>${gameGrid(wins, "all", ids)}</section>` : "";
+  return row("Continue playing", recent) + row("Your favourites", fv)
+    + Object.keys(CAT_NAMES).map(c => ALL_IDS.some(id => GAME_CAT[id] === c) ? `<section class="ep-block"><header><h2>${CAT_NAMES[c]} games</h2></header>${gameGrid(wins, c)}</section>` : "").join("");
+}
+function portalBar(cat, q) {
+  return `<div class="pt-search"><input id="gsearch" type="search" placeholder="Search games" autocomplete="off" aria-label="Search games" value="${(q || "").replace(/"/g, "")}"><div class="tabs cats" id="gcats">${["all", ...Object.keys(CAT_NAMES)].map(k => `<button data-c="${k}" class="${k === cat ? "on" : ""}">${k === "all" ? "All" : CAT_NAMES[k]}</button>`).join("")}</div></div>`;
+}
+function bindPortal(cat) {
+  let c = cat, q = "";
+  const out = $("gsections"), draw = () => { out.innerHTML = portalHTML(c, q); };
+  $("gsearch").oninput = e => { q = e.target.value; draw(); };
+  app.querySelectorAll("#gcats [data-c]").forEach(b => b.onclick = () => {
+    c = b.dataset.c; app.querySelectorAll("#gcats [data-c]").forEach(x => x.classList.toggle("on", x === b)); draw();
+  });
 }
 
 // ---------- home page: featured game, events, recently played ----------
@@ -1498,15 +1550,13 @@ awards() {
 
 menu() {
  const fid=featuredId(), fk=CARDS[fid], claimed=data.featuredDay===dayNumber(), events=activeEvents();
- const recent=(data.recent||[]).filter(id=>CARDS[id]);
- const wins=["guess","snake","ttt"].filter(g=>data.wins.includes(g)).length;
- app.innerHTML=`<section class="ep-welcome"><div><small>YOUR ARCADE HUB</small><h1>Ready for your next match?</h1><p>Pick a game, complete today's challenge and climb the leaderboard.</p></div><div><button onclick="show('games')">Explore games →</button><button class="ep-alt" onclick="show('board')">Leaderboard</button></div></section>
+ app.innerHTML=`${portalBar("all")}
  ${events.map(e=>`<div class="banner ep-banner" style="--c:${e.color}"><b>${e.name}</b> &middot; ${e.text}</div>`).join("")}
- <section class="ep-layout"><div class="ep-main"><article class="ep-feature"><div><small>GAME OF THE DAY</small><h2>${fk.name}</h2><p>${claimed?"Daily bonus claimed":`Play today for up to ${FEATURED_BONUS} bonus coins.`}</p><button onclick="show('${fid}')">Play featured game →</button></div><button class="ep-art" style="--c:${fk.c}" onclick="show('${fid}')" aria-label="Play ${fk.name}">${fk.logo}</button></article>
- ${recent.length?`<section class="ep-block"><header><h2>Continue playing</h2><button class="ep-link" onclick="show('games')">View all →</button></header><div class="ep-recent">${recent.slice(0,4).map(id=>`<button onclick="show('${id}')"><b>${CARDS[id].logo}</b>${CARDS[id].name}<small>Continue →</small></button>`).join("")}</div></section>`:""}
- <section class="ep-block"><header><h2>Popular games</h2><button class="ep-link" onclick="show('games')">Full library →</button></header>${gameGrid(wins,"all")}</section></div>
- <aside class="ep-rail"><section class="ep-box"><small>DAILY PROGRESS</small><h2>Today's missions</h2>${dailyCard()}</section><section class="ep-box"><small>PLAYER STATS</small><div class="ep-stat"><b>${data.coins}</b><span>Coins</span></div><div class="ep-stat"><b>${data.points||0}</b><span>Points</span></div><button class="ep-alt ep-full" onclick="show('profile')">Open profile</button></section><section class="ep-box"><small>COMPETITIVE HUB</small><h2>Climb the ranks</h2><p>Compare your best scores with other players.</p><button class="ep-full" onclick="show('compete')">Open competitions</button><button class="ep-alt ep-full" onclick="show('board')">Global leaderboard</button></section>${events.map(e=>`<section class="ep-box"><small>LIVE EVENT</small><h2>${e.name}</h2><p>${e.text}</p></section>`).join("")}</aside></section>
- <footer class="ep-footer"><b>Lucky Number Arcade</b><a href="${DOWNLOAD}">Windows app download ↗</a></footer>`;
+ <section class="pt-top"><article class="ep-feature pt-feat"><div><small>GAME OF THE DAY</small><h2>${fk.name}</h2><p>${claimed?"Daily bonus claimed":`Play today for up to ${FEATURED_BONUS} bonus coins.`}</p><button onclick="show('${fid}')">Play now \u2192</button></div><button class="ep-art" style="--c:${fk.c}" onclick="show('${fid}')" aria-label="Play ${fk.name}">${fk.logo}</button></article>
+ <section class="ep-box pt-miss"><small>TODAY'S MISSIONS</small>${dailyCard()}<div class="pt-stats"><span><b>${data.coins}</b> coins</span><span><b>${data.points||0}</b> points</span><button class="ep-alt" onclick="show('compete')">Compete</button><button class="ep-alt" onclick="show('board')">Leaderboard</button></div></section></section>
+ <div id="gsections">${portalHTML("all","")}</div>
+ <footer class="ep-footer"><b>Lucky Number Arcade</b><a href="${DOWNLOAD}">Windows app download \u2197</a></footer>`;
+ bindPortal("all");
  $("sideL").innerHTML=sideLeft(); $("sideR").innerHTML=sideRight(); fillSide();
 },guess() {
   let number = rand(1, 50), tries = 0, low = 1, high = 50, done = false, hinted = false, S = null, busy = false, gone = false;
@@ -1699,10 +1749,8 @@ tttroom() {
 },
 
 games(cat="all") {
- const CATS={all:"All games",puzzle:"Puzzle",action:"Action",strategy:"Strategy",story:"Story"};
- const wins=["guess","snake","ttt"].filter(g=>data.wins.includes(g)).length;
- panel("Game Library",`<div class="ep-library-head"><div><small>THE ARCADE COLLECTION</small><h2>Choose your next challenge</h2><p>Browse the collection by game style.</p></div><b>${Object.keys(CARDS).length}<small>GAMES</small></b></div><div class="tabs cats">${Object.entries(CATS).map(([k,v])=>`<button data-c="${k}" class="${k===cat?"on":""}">${v}</button>`).join("")}</div>${gameGrid(wins,cat)}`);
- app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>screens.games(b.dataset.c));
+ panel("Game Library",`<div class="ep-library-head"><div><small>THE ARCADE COLLECTION</small><h2>Choose your next challenge</h2></div><b>${Object.keys(CARDS).length}<small>GAMES</small></b></div>${portalBar(cat)}<div id="gsections">${portalHTML(cat,"")}</div>`);
+ bindPortal(cat);
 },compete() {
   const w = wk(), left = (weekId() + 7) * 864e5 - Date.now(), days = Math.floor(left / 864e5), hours = Math.floor(left % 864e5 / 36e5);
   panel("Compete", `<button class="hub y" onclick="show('weekly')">&#127937; Weekly Tournament<small>Ends in ${days}d ${hours}h &middot; your points ${weekPoints()} &middot; challenges ${w.done.length}/3</small></button>
@@ -2832,6 +2880,7 @@ if (deep && deep !== "menu" && screens[deep]) {
   if (sc > 0 && sc < 1e7) challenge = { game: deep, score: Math.round(sc), low: q.get("d") === "l", from: (q.get("n") || "").slice(0, 20), mode: q.get("m") === "h" ? "h" : "" };
   show(deep); showChallengeBanner();
 }
+else { const startId = document.documentElement.dataset.start; if (startId && screens[startId]) show(startId); }
 // inline onclick="show(...)" buttons are the only thing the page needs from outside
 window.show = show;
 })();
