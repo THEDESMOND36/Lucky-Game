@@ -418,12 +418,12 @@ grant execute on function public.trending() to anon, authenticated;
 -- Lets the Trending list count the new games. Run once in Supabase SQL Editor. Re-run it whenever a new game is added.
 alter table public.game_plays drop constraint if exists game_plays_game_check;
 alter table public.game_plays add constraint game_plays_game_check
-  check (game in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow', 'box'));
+  check (game in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow', 'box', 'words'));
 
 create or replace function public.count_play(p_game text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if p_game not in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow', 'box') then return; end if;
+  if p_game not in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow', 'box', 'words') then return; end if;
   insert into public.game_plays (day, game, plays) values ((now() at time zone 'utc')::date, p_game, 1)
     on conflict (day, game) do update set plays = public.game_plays.plays + 1;
 end $$;
@@ -631,7 +631,7 @@ declare
   el numeric; since numeric; got int := 0; why text; d int; utc_day int; g int;
 begin
   select * into s from public.game_sessions where id = p_session and user_id = uid for update;
-  if not found or s.status <> 'open' or s.game not in ('snake', 'ttt', 'breaker', 'whack', 'quest', 'shadow') then
+  if not found or s.status <> 'open' or s.game not in ('snake', 'ttt', 'breaker', 'whack', 'quest', 'shadow', 'words') then
     raise exception 'no such game';
   end if;
   el := extract(epoch from clock_timestamp() - s.started_at);
@@ -660,6 +660,15 @@ begin
     if p_score is null or p_score < 10 or p_score > 90 then why := 'bad score';
     elsif el < 18 then why := 'too fast';
     else got := public._grant_game(uid, 'whack', 35, 200, p_score); end if;
+  elsif s.game = 'words' then
+    -- Word Hunt: p_score = words found (6), p_extra = the player's calendar day for the daily puzzle (0 for practice)
+    if p_score is null or p_score < 4 or p_score > 12 then why := 'bad score';
+    elsif el < 15 then why := 'too fast';
+    else
+      d := coalesce(p_extra, 0); utc_day := floor(extract(epoch from now()) / 86400)::int;
+      if d <> 0 and abs(d - utc_day) <= 1 then got := public._grant(uid, 'words', 'D' || d, 30); end if;
+      if got = 0 then got := public._grant_game(uid, 'words', 12, 120, p_score); end if;
+    end if;
   elsif s.game = 'quest' then
     if el < 20 then why := 'too fast';
     else
@@ -697,7 +706,7 @@ create or replace function public.game_start(p_game text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare uid uuid := public._uid(); s public.game_sessions; delay int;
 begin
-  if p_game not in ('guess', 'boss', 'reaction', 'memory', 'g2048', 'g2048h', 'snake', 'ttt', 'breaker', 'whack', 'quest', 'shadow') then raise exception 'unknown game'; end if;
+  if p_game not in ('guess', 'boss', 'reaction', 'memory', 'g2048', 'g2048h', 'snake', 'ttt', 'breaker', 'whack', 'quest', 'shadow', 'words') then raise exception 'unknown game'; end if;
   if (select count(*) from public.game_sessions where user_id = uid and started_at > now() - interval '1 minute') > 40 then
     raise exception 'slow down';
   end if;
