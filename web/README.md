@@ -11,6 +11,7 @@ A free neon arcade of number games. Play it in your browser or download the Wind
 - **Memory Match**, **Brick Breaker**, **Whack-a-Mole**, **Reaction Rush**
 - **2048** - classic and a hard mode with stone blocks
 - **Shadow Walk** - a quiet black-and-white puzzle platformer in 5 levels
+- **Sky Hop**, **Moon Runner** and **Star Defender** - quick one-more-try arcade games with leaderboards (web only). The database checks the time and score of every run
 - **Word Hunt** - a themed word search with a new daily puzzle (the same for every player) and unlimited practice puzzles (web only)
 - **Box Pusher** - a lantern-lit crate-pushing puzzle with 20 levels, undo and stars (web only). The database replays your moves to check each solution
 - **Number Quest** - a funny number-guessing adventure, chapter 1
