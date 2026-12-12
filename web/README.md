@@ -12,7 +12,7 @@ A free neon arcade of number games. Play it in your browser or download the Wind
 - **2048** - classic and a hard mode with stone blocks
 - **Shadow Walk** - a quiet black-and-white puzzle platformer in 5 levels
 - **Sky Hop**, **Moon Runner** and **Star Defender** - quick one-more-try arcade games with leaderboards (web only). The database checks the time and score of every run
-- **Neon Rush**: a pseudo-3D neon endless runner. Swipe or A/D to change lane, tap or Space to jump. Score is distance in metres.
+- **Neon Rush**: a pseudo-3D neon endless runner with a start menu, interactive tutorial, pause/resume (button, P or Esc, auto-pause when you switch tabs), Easy/Normal/Hard, an animated runner character, near-miss effects and sound effects. Swipe or A/D to change lane, tap or Space to jump. Score is distance in metres.
 - **Word Hunt** - a themed word search with a new daily puzzle (the same for every player) and unlimited practice puzzles (web only)
 - **Box Pusher** - a lantern-lit crate-pushing puzzle with 20 levels, undo and stars (web only). The database replays your moves to check each solution
 - **Number Quest** - a funny number-guessing adventure, chapter 1

@@ -690,7 +690,7 @@ begin
     elsif s.game = 'hop' and el < 1 + 1.0 * p_score then why := 'too fast';
     elsif s.game = 'runner' and p_score > 16 * el + 5 then why := 'too fast';
     elsif s.game = 'shooter' and p_score > 2.5 * el + 3 then why := 'too fast';
-    elsif s.game = 'neon' and p_score > 32 * el + 5 then why := 'too fast';
+    elsif s.game = 'neon' and p_score > 40 * el + 5 then why := 'too fast';
     elsif p_score > 0 then
       d := case s.game when 'hop' then least(2 * p_score, 40) + (case when p_score >= 10 then 10 else 0 end)
                        when 'runner' then least(p_score / 15, 40) + (case when p_score >= 500 then 10 else 0 end)

@@ -1395,6 +1395,12 @@ const Sound = (() => {
     g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .05);
   }
+  function sweep(dest, f0, f1, t, dur, vol, type = "sine") {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .05);
+  }
   function schedule() {
     while (next < ctx.currentTime + .9) {
       const c = trackCfg(), chord = c.chords[bar % c.chords.length], i = beat % 8, idx = c.pattern[i], len = c.eighth * 8 + .4;
@@ -1431,6 +1437,12 @@ const Sound = (() => {
       const t = ctx.currentTime;
       if (kind === "click") tone(fx, 880, t, .06, .07);
       else if (kind === "ding") { tone(fx, 988, t, .25, .12); tone(fx, 1319, t + .1, .35, .1); }
+      else if (kind === "jump") sweep(fx, 300, 760, t, .16, .08, "square");
+      else if (kind === "lane") sweep(fx, 520, 340, t, .07, .05, "triangle");
+      else if (kind === "near") { tone(fx, 1568, t, .12, .09, "triangle"); tone(fx, 2093, t + .07, .2, .09, "triangle"); }
+      else if (kind === "crash") sweep(fx, 260, 40, t, .45, .2, "sawtooth");
+      else if (kind === "tick") tone(fx, 660, t, .1, .1, "square");
+      else if (kind === "go") tone(fx, 1320, t, .3, .12, "square");
       else if (kind === "win") [523, 659, 784, 1047].forEach((f, i) => tone(fx, f, t + i * .09, .4, .13, "triangle"));
     },
     hook() {
@@ -2677,41 +2689,162 @@ words() {
 
 neon() {
   const CW = 360, CH = 540, HZ = 190, F = 300, CAMH = 2.2, ZP = 3, FAR = 70, LANES = [-1, 0, 1];
-  let lane, px, py, pv, obs, dist, t, state = "ready", raf = 0, last = 0, sess = null, nextAt = 0, diedAt = 0, flash = 0, sx0 = 0, sy0 = 0;
-  panel("Neon Rush", `<p>Race down the neon road. Swipe or use the arrow keys / A and D to change lane. Tap, swipe up or press Space to jump. Blocks you can jump over are low. Tall walls must be dodged.</p>
-    <canvas id="nrc" width="${CW}" height="${CH}" style="width:100%;max-width:${CW}px;height:auto;display:block;margin:0 auto;border-radius:10px;touch-action:none;cursor:pointer"></canvas>
-    <p id="msg"></p><p class="lead" id="nrbest"></p><button onclick="show('menu')">Back</button>`);
-  const cv = $("nrc"), g = cv.getContext("2d"), best = () => data.best.neon || 0, speed = () => Math.min(30, 12 + t * .25);
+  const DIFF = {
+    easy:   { name: "Easy",   base: 10, rate: .18, cap: 22, gap: 1.2,  min: 14, rnd: 7, info: "Slower and roomier" },
+    normal: { name: "Normal", base: 12, rate: .25, cap: 30, gap: .95,  min: 12, rnd: 6, info: "The classic run" },
+    hard:   { name: "Hard",   base: 15, rate: .35, cap: 38, gap: .85,  min: 11, rnd: 5, info: "Fast, tight gaps" }
+  };
+  let diff = DIFF[data.neonDiff] ? data.neonDiff : "normal";
+  let lane, px, py, pv, obs, dist, t, state = "menu", raf = 0, last = 0, sess = null, nextAt = 0, diedAt = 0, deadT = 0, flash = 0, shake = 0;
+  let sx0 = 0, sy0 = 0, cd = 0, near = 0, combo = 0, lastNear = -9, tstep = 0, tmoves = 0, tdelay = 0, tFromPlay = false, tfail = 0, landed = true, dustT = 0, ptc = [], txt = [], overShown = false, lastR = null;
+  const R = () => settingsNow().reduce;
+  const sfx = k => { if (window.__t) (window.__t.sfxlog = window.__t.sfxlog || []).push(k); Sound.play(k); };
+  panel("Neon Rush", `<style>
+    .nrb{display:block;width:100%;max-width:230px;margin:0 auto;font-size:17px;padding:10px 14px}
+    .nrd{display:flex;gap:6px;justify-content:center}
+    .nrd button{margin:0;font-size:15px;padding:8px 10px;background:#2c2466;color:#fff;border-bottom-width:3px}
+    .nrd button.on{background:#ff2fd6;box-shadow:0 0 12px #ff2fd6}
+    .nrt{font-size:34px;font-weight:900;letter-spacing:3px;color:#fff;text-shadow:0 0 6px #fff,0 0 16px #19e6ff,0 0 32px #ff2fd6;margin:0;line-height:1.05}
+    #nro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:rgba(8,0,20,.76);border-radius:10px;padding:12px;text-align:center;color:#fff;overflow:hidden}
+    #nro small{opacity:.85;font-size:13px;line-height:1.35}
+    .nrc{color:#fff;position:absolute;top:8px;width:36px;height:36px;padding:0;margin:0;font-size:17px;border-radius:50%;background:rgba(10,0,30,.65);border:1px solid #19e6ff}
+  </style>
+    <div id="nrw" style="position:relative;width:100%;max-width:${CW}px;margin:0 auto">
+      <canvas id="nrc" width="${CW}" height="${CH}" style="width:100%;height:auto;display:block;border-radius:10px;touch-action:none"></canvas>
+      <button class="nrc" id="nrp" aria-label="Pause" style="right:8px;display:none">&#10074;&#10074;</button>
+      <button class="nrc" id="nrs" aria-label="Sound on or off" style="right:52px;display:none"></button>
+      <button id="nrk" style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);margin:0;font-size:14px;padding:6px 12px;display:none;background:#2c2466;color:#fff">Skip tutorial</button>
+      <div id="nro"></div>
+    </div>
+    <p id="msg"></p><button onclick="show('menu')">Back</button>`);
+  const cv = $("nrc"), g = cv.getContext("2d"), ov = $("nro"), bP = $("nrp"), bS = $("nrs"), bK = $("nrk");
+  const D = () => DIFF[diff], best = () => data.best.neon || 0, bestD = () => (data.nbd = data.nbd || {})[diff] || 0;
+  const speed = () => state === "tut" ? 9 : Math.min(D().cap, D().base + t * D().rate);
   const projY = (h, z) => HZ + (CAMH - h) * F / z, projX = (x, z) => CW / 2 + x * F / z;
-  function reset() { lane = 1; px = 0; py = 0; pv = 0; obs = []; dist = 0; t = 0; nextAt = 22; flash = 0; state = "ready"; $("nrbest").textContent = `Best: ${best()} m`; say("Tap to start"); }
-  const move = d => { if (state !== "play") return; lane = Math.max(0, Math.min(2, lane + d)); };
-  function jump() {
-    if (state === "dead") { if (Date.now() - diedAt > 500) reset(); return; }
-    if (state === "ready") { state = "play"; last = performance.now(); sess = null; playStart("neon").then(s => { sess = s; }); say(""); return; }
-    if (py <= .01) pv = 8;
+  const soundIcon = () => { bS.innerHTML = settingsNow().sound ? "&#128266;" : "&#128263;"; };
+  const setUI = () => { const live = state === "play" || state === "count" || state === "tut"; bP.style.display = live ? "" : "none"; bS.style.display = live || state === "pause" ? "" : "none"; bK.style.display = state === "tut" ? "" : "none"; if (state === "pause") bP.style.display = "none"; soundIcon(); };
+
+  function resetRun() { lane = 1; px = 0; py = 0; pv = 0; obs = []; dist = 0; t = 0; nextAt = 22; flash = 0; shake = 0; near = 0; combo = 0; lastNear = -9; ptc = []; txt = []; deadT = 0; overShown = false; landed = true; }
+  function showMenu() {
+    state = "menu"; resetRun(); setUI(); say("");
+    const bd = data.nbd || {};
+    ov.style.display = "flex";
+    ov.innerHTML = `<p class="nrt">NEON<br>RUSH</p>
+      <div class="nrd" id="nrdd">${Object.keys(DIFF).map(k => `<button data-d="${k}" class="${k === diff ? "on" : ""}">${DIFF[k].name}</button>`).join("")}</div>
+      <small id="nrinfo"></small>
+      <button class="nrb" id="nrplay" style="background:#b7ff4a;color:#12002e;font-weight:800">&#9654; Play</button>
+      <button class="nrb o" id="nrhow">How to play</button>
+      <small>Swipe &#9664; &#9654; to change lane &middot; Tap to jump<br>Keys: arrows / A D, Space, P to pause</small>`;
+    const info = () => { $("nrinfo").textContent = `${D().info}. Best: ${bd[diff] || 0} m`; };
+    info();
+    $("nrdd").querySelectorAll("button").forEach(b => b.onclick = () => { diff = b.dataset.d; data.neonDiff = diff; save(); $("nrdd").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); info(); sfx("click"); });
+    $("nrplay").onclick = () => { if (!data.neonTut) startTut(true); else startRun(); };
+    $("nrhow").onclick = () => startTut(false);
   }
-  function over() {
-    if (state === "dead") return; state = "dead"; diedAt = Date.now(); flash = 1;
+  function startTut(fromPlay) { resetRun(); tFromPlay = fromPlay; state = "tut"; tstep = 0; tmoves = 0; tdelay = 0; tfail = 0; ov.style.display = "none"; setUI(); say(""); }
+  function endTut() { data.neonTut = true; save(); if (tFromPlay) startRun(); else showMenu(); }
+  function startRun() {
+    resetRun(); ov.style.display = "none"; state = "count"; cd = 1.8; sess = null; setUI(); say("");
+    playStart("neon").then(s => { sess = s; });
+  }
+  function pause() {
+    if (state !== "play" && state !== "count") return;
+    state = "pause"; setUI(); sfx("click"); ov.style.display = "flex";
+    ov.innerHTML = `<p class="nrt" style="font-size:28px">PAUSED</p><small>${Math.floor(dist)} m &middot; ${D().name}</small>
+      <button class="nrb" id="nrres" style="background:#b7ff4a;color:#12002e;font-weight:800">&#9654; Resume</button>
+      <button class="nrb o" id="nrrst">Restart</button><button class="nrb o" id="nrq">Quit to menu</button>`;
+    $("nrres").onclick = resume; $("nrrst").onclick = () => { abandon(); startRun(); }; $("nrq").onclick = () => { abandon(); showMenu(); };
+  }
+  function resume() { if (state !== "pause") return; ov.style.display = "none"; state = "count"; cd = 1.8; last = performance.now(); setUI(); }
+  // leaving a run in progress counts it as a crash, so the distance is still recorded
+  function abandon() { if (dist > 0 && state !== "dead" && state !== "menu" && state !== "tut") over(true); }
+  const move = d => {
+    if (state !== "play" && state !== "tut") return;
+    const nl = Math.max(0, Math.min(2, lane + d)); if (nl === lane) return;
+    lane = nl; sfx("lane"); if (state === "tut") tmoves++;
+  };
+  function jump() {
+    if (state === "menu" || state === "pause" || state === "count") return;
+    if (state === "dead") return;
+    if (py <= .01) { pv = 8; landed = false; sfx("jump"); puff(8); }
+  }
+  function puff(n) { if (R()) return; const sh = projY(0, ZP), bx = projX(px, ZP); for (let i = 0; i < n; i++) ptc.push({ x: bx + (Math.random() - .5) * 16, y: sh, vx: (Math.random() - .5) * 60, vy: -Math.random() * 30, life: .4, c: "#c9a6ff", r: 3 }); }
+  function spark(x, y, n, col) { if (R()) n = Math.min(n, 4); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 60 + Math.random() * 160; ptc.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, life: .5 + Math.random() * .3, c: col, r: 2.5 }); } }
+  function over(silent) {
+    if (state === "dead") return; state = "dead"; diedAt = Date.now(); deadT = 0; flash = 1; shake = R() ? 0 : .35; setUI();
+    spark(projX(px, ZP), projY(py + .4, ZP), 26, "#ff5f7a"); if (!silent) sfx("crash");
     const m = Math.floor(dist), r = finishAction("neon", m, sess, s => Math.min(Math.floor(s / 25), 40) + (s >= 1000 ? 10 : 0));
-    say(`Crash! ${m} m${r.newBest && m > 0 ? " – new best!" : ""}${r.reward ? ` +${r.reward} coins` : ""}. Tap to race again`);
-    $("nrbest").textContent = `Best: ${best()} m`;
-    if (m > 0) offerShare(`I raced ${m} m in Neon Rush on Lucky Number Arcade! Can you beat me?`, { game: "neon", score: m });
+    const bd = (data.nbd = data.nbd || {}); let nbd = false; if (m > (bd[diff] || 0)) { bd[diff] = m; nbd = m > 0; save(); }
+    lastR = { m, r, nbd, near };
+    say(`Crash! ${m} m${r.newBest && m > 0 ? " – new best!" : ""}${r.reward ? ` +${r.reward} coins` : ""}. Play again below`);
+    if (m > 0) offerShare(`I raced ${m} m in Neon Rush (${D().name}) on Lucky Number Arcade! Can you beat me?`, { game: "neon", score: m });
+  }
+  function showOver() {
+    overShown = true; const x = lastR; ov.style.display = "flex";
+    ov.innerHTML = `<p class="nrt" style="font-size:28px;color:#ff5f7a">CRASH!</p>
+      <div style="font-size:40px;font-weight:900;line-height:1">${x.m} m</div>
+      <small>${x.r.newBest && x.m > 0 ? "&#127942; New overall best! " : x.nbd ? "&#11088; New " + D().name + " best! " : ""}Best (${D().name}): ${(data.nbd || {})[diff] || 0} m<br>Near misses: ${x.near}${x.r.reward ? " &middot; +" + x.r.reward + " coins" : ""}</small>
+      <button class="nrb" id="nrag" style="background:#b7ff4a;color:#12002e;font-weight:800">&#8635; Play again</button>
+      <button class="nrb o" id="nrm">Menu</button>`;
+    $("nrag").onclick = startRun; $("nrm").onclick = showMenu;
   }
   function spawn() {
     const r = Math.random(), a = Math.random() * 3 | 0;
-    if (r < .35) obs.push({ l: a, z: FAR, h: .55 });                         // low block: jump
-    else if (r < .65) obs.push({ l: a, z: FAR, h: 1.7 });                    // tall wall: dodge
-    else if (r < .85) { const b = (a + 1 + (Math.random() * 2 | 0)) % 3; [0, 1, 2].filter(l => l !== a).forEach(l => obs.push({ l, z: FAR, h: 1.7 })); void b; }   // two walls, one open lane
-    else [0, 1, 2].forEach(l => obs.push({ l, z: FAR, h: .55 }));            // low bar across the road: jump
-    nextAt = Math.max(12, speed() * .95) + Math.random() * 6;
+    if (r < .35) obs.push({ l: a, z: FAR, h: .55 });
+    else if (r < .65) obs.push({ l: a, z: FAR, h: 1.7 });
+    else if (r < .85) [0, 1, 2].filter(l => l !== a).forEach(l => obs.push({ l, z: FAR, h: 1.7 }));
+    else [0, 1, 2].forEach(l => obs.push({ l, z: FAR, h: .55 }));
+    nextAt = Math.max(D().min, speed() * D().gap) + Math.random() * D().rnd;
+  }
+  function floatText(s, col) { txt.push({ s, x: projX(px, ZP), y: projY(py, ZP) - 80, life: 1, c: col }); }
+  function passed(o) {
+    if (state === "tut") {
+      if (tstep === 1 && o.tut && !tfail) { if (o.dx !== undefined && o.dx < .62) { tstep = 2; tdelay = .9; sfx("near"); } else { tfail = 1; tdelay = .6; floatText("Jump over it!", "#ffe34a"); } }
+      else if (tstep === 2 && o.tut && !tfail) { tstep = 3; tdelay = 1.8; sfx("win"); }
+      return;
+    }
+    if (o.dx === undefined) return;
+    let msg = null;
+    if (o.dx < .62 && py > 0 && o.cl >= -.08 && o.cl < .32) msg = "CLOSE!";
+    else if (o.dx >= .62 && o.dx < .95 && o.mh < o.h) msg = "PHEW!";
+    if (!msg) return;
+    near++; combo = t - lastNear < 4 ? combo + 1 : 1; lastNear = t;
+    floatText(combo > 1 ? `${msg} x${combo}` : msg, "#ffe34a"); sfx("near");
+    spark(projX(px, ZP), projY(py + .5, ZP), 14, "#ffe34a");
+  }
+  function hit(o) {
+    if (state === "tut") {
+      tfail = 1; flash = .8; sfx("crash"); floatText("Try again", "#ff8aa5");
+      obs = obs.filter(x => x !== o); tdelay = .9; return;
+    }
+    over();
   }
   function step(dt) {
     t += dt; const sp = speed(), d = sp * dt; dist += d;
     px += (LANES[lane] - px) * Math.min(1, 14 * dt);
-    pv -= 22 * dt; py = Math.max(0, py + pv * dt); if (py === 0 && pv < 0) pv = 0;
-    obs.forEach(o => { o.z -= d; }); nextAt -= d; if (nextAt <= 0) spawn();
+    const wasAir = py > .01;
+    pv -= 22 * dt; py = Math.max(0, py + pv * dt); if (py === 0 && pv < 0) { pv = 0; if (wasAir) { landed = true; puff(6); } }
+    dustT -= dt; if (py < .01 && dustT <= 0) { dustT = .09; puff(1); }
+    obs.forEach(o => { o.pz = o.z; o.z -= d; });
+    if (state === "play") { nextAt -= d; if (nextAt <= 0) spawn(); }
     obs = obs.filter(o => o.z > 0.4);
-    for (const o of obs) if (o.z < ZP + .5 && o.z > ZP - .5 && Math.abs(LANES[o.l] - px) < .62 && py < o.h - .08) over();
+    for (const o of obs) {
+      const dx = Math.abs(LANES[o.l] - px);
+      if (o.z < ZP + .5 && (o.pz || o.z) > ZP - .5 && !o.p) {
+        if (dx < .62 && py < o.h - .08) { hit(o); if (state === "dead") return; break; }
+        o.dx = Math.min(o.dx === undefined ? 9 : o.dx, dx); o.mh = Math.min(o.mh === undefined ? 9 : o.mh, py);
+        if (dx < .62) o.cl = Math.min(o.cl === undefined ? 9 : o.cl, py - o.h);
+      }
+      if (!o.p && o.z <= ZP - .5) { o.p = true; passed(o); }
+    }
+  }
+  function tutLogic(dt) {
+    if (tdelay > 0) { tdelay -= dt; if (tdelay > 0) return; }
+    if (tstep === 0 && tmoves >= 2) { tstep = 1; tfail = 0; tdelay = .5; return; }
+    if (tstep === 1 && !obs.length && !tfail) obs.push({ l: lane, z: 28, h: .55, tut: true });
+    else if (tstep === 1 && !obs.length && tfail) { tfail = 0; obs.push({ l: lane, z: 28, h: .55, tut: true }); }
+    if (tstep === 2 && !obs.length && tdelay <= 0) { tfail = 0; obs.push({ l: lane, z: 28, h: 1.7, tut: true }); }
+    if (tstep === 3 && tdelay <= 0) endTut();
   }
   function quad(a, b, c, d, col) { g.fillStyle = col; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); g.fill(); }
   function box(l, z, h, col, top) {
@@ -2721,11 +2854,44 @@ neon() {
     quad([projX(x0, z), ft], [projX(x1, z), ft], [projX(x1, zb), tb], [projX(x0, zb), tb], top);
     g.strokeStyle = "#fff"; g.globalAlpha = .55; g.lineWidth = 1.5; g.strokeRect(projX(x0, z), ft, projX(x1, z) - projX(x0, z), fb - ft); g.globalAlpha = 1;
   }
+  // a little hooded runner seen from behind: bobbing body, swinging arms, kicking legs, a trailing scarf
+  function runner(bx, by, s, ph, lean, air, fall) {
+    g.save(); g.translate(bx, by);
+    if (fall) { g.rotate(Math.min(1.5, fall * 5) * (lean < 0 ? -1 : 1)); g.translate(0, Math.min(1, fall * 5) * 6 * s); g.globalAlpha = Math.max(.35, 1 - fall * .8); }
+    else g.rotate(lean);
+    const sw = Math.sin(ph), bob = air ? 0 : Math.abs(Math.sin(ph)) * -2.5 * s;
+    g.lineCap = "round"; g.lineJoin = "round";
+    // legs
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, k = Math.sin(ph + (i ? Math.PI : 0)), lift = air ? 9 * s : Math.max(0, k) * 11 * s, fx = side * (6 + (air ? 2 : 0)) * s, fy = -lift - (air ? 3 * s * i : 0);
+      g.strokeStyle = "#241a5e"; g.lineWidth = 7 * s; g.beginPath(); g.moveTo(side * 4 * s, -25 * s + bob); g.lineTo(fx, fy - 4 * s); g.stroke();
+      g.strokeStyle = "#b7ff4a"; g.shadowColor = "#b7ff4a"; g.shadowBlur = 8; g.lineWidth = 6 * s; g.beginPath(); g.moveTo(fx - 3 * s, fy - 1.5 * s); g.lineTo(fx + 3 * s, fy - 1.5 * s); g.stroke(); g.shadowBlur = 0;
+    }
+    // scarf
+    const wv = Math.sin(ph * 1.5) * 4 * s;
+    g.strokeStyle = "#ff2fd6"; g.shadowColor = "#ff2fd6"; g.shadowBlur = 10; g.lineWidth = 4.5 * s;
+    g.beginPath(); g.moveTo(-3 * s, -50 * s + bob); g.quadraticCurveTo(-15 * s + wv, -46 * s + bob, -24 * s + wv * 1.6, -40 * s + bob + wv * .5); g.stroke(); g.shadowBlur = 0;
+    // torso
+    const tg = g.createLinearGradient(0, -52 * s, 0, -24 * s); tg.addColorStop(0, "#4a2fb0"); tg.addColorStop(1, "#241a5e");
+    g.fillStyle = tg; g.beginPath(); g.roundRect ? g.roundRect(-11 * s, -52 * s + bob, 22 * s, 29 * s, 8 * s) : g.rect(-11 * s, -52 * s + bob, 22 * s, 29 * s); g.fill();
+    g.strokeStyle = "#19e6ff"; g.shadowColor = "#19e6ff"; g.shadowBlur = 10; g.lineWidth = 2.2 * s; g.beginPath(); g.moveTo(0, -50 * s + bob); g.lineTo(0, -26 * s + bob); g.stroke(); g.shadowBlur = 0;
+    // arms
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, k = Math.sin(ph + (i ? 0 : Math.PI)), hx = side * (air ? 19 : 16) * s, hy = air ? -58 * s : (-34 + k * 7) * s;
+      g.strokeStyle = "#4a2fb0"; g.lineWidth = 6 * s; g.beginPath(); g.moveTo(side * 11 * s, -47 * s + bob); g.lineTo(hx, hy + bob); g.stroke();
+      g.fillStyle = "#19e6ff"; g.beginPath(); g.arc(hx, hy + bob, 3.4 * s, 0, 7); g.fill();
+    }
+    // head: lime helmet with a dark ridge
+    g.shadowColor = "#b7ff4a"; g.shadowBlur = 12; g.fillStyle = "#b7ff4a"; g.beginPath(); g.arc(0, -61 * s + bob, 10 * s, 0, 7); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = "#12002e"; g.fillRect(-1.6 * s, -71 * s + bob, 3.2 * s, 9 * s);
+    g.fillStyle = "rgba(255,255,255,.45)"; g.beginPath(); g.arc(-4 * s, -65 * s + bob, 2.6 * s, 0, 7); g.fill();
+    g.restore();
+  }
   function draw() {
-    const sky = g.createLinearGradient(0, 0, 0, HZ); sky.addColorStop(0, "#12002e"); sky.addColorStop(1, "#7a1aa8"); g.fillStyle = sky; g.fillRect(0, 0, CW, HZ);
+    g.save(); if (shake > 0) { g.translate((Math.random() - .5) * shake * 22, (Math.random() - .5) * shake * 22); }
+    const sky = g.createLinearGradient(0, 0, 0, HZ); sky.addColorStop(0, "#12002e"); sky.addColorStop(1, "#7a1aa8"); g.fillStyle = sky; g.fillRect(-20, -20, CW + 40, HZ + 20);
     g.fillStyle = "#ff5fa8"; g.beginPath(); g.arc(CW / 2, HZ - 10, 48, Math.PI, 0); g.fill();
-    g.fillStyle = "#0a0420"; g.fillRect(0, HZ, CW, CH - HZ);
-    // road strips from far to near
+    g.fillStyle = "#0a0420"; g.fillRect(-20, HZ, CW + 40, CH - HZ + 20);
     const off = dist % 4;
     for (let z = FAR; z > 1; z -= .9) {
       const z0 = z, z1 = z - .9, y0 = projY(0, z0), y1 = projY(0, Math.max(.5, z1)), hw = 1.5, band = Math.floor((z + off) / 2) % 2;
@@ -2734,35 +2900,79 @@ neon() {
       quad([projX(hw, z0), y0], [projX(hw + .12, z0), y0], [projX(hw + .12, z1), y1], [projX(hw, z1), y1], "#ff2fd6");
       if (band) for (const lx of [-.5, .5]) quad([projX(lx - .03, z0), y0], [projX(lx + .03, z0), y0], [projX(lx + .03, z1), y1], [projX(lx - .03, z1), y1], "rgba(255,255,255,.35)");
     }
-    // roadside pylons
     for (let z = FAR - (dist % 8); z > 2; z -= 8) for (const sx of [-2.3, 2.3]) { const w = 5 / z * 6; g.fillStyle = sx < 0 ? "#19e6ff" : "#ff2fd6"; g.fillRect(projX(sx, z) - w / 2, projY(2.2, z), w, projY(0, z) - projY(2.2, z)); }
-    // obstacles, far to near
     [...obs].sort((a, b) => b.z - a.z).forEach(o => o.h > 1 ? box(o.l, o.z, o.h, "#ff2f5f", "#ff8aa5") : box(o.l, o.z, o.h, "#ffb02f", "#ffe08a"));
-    // player
-    const ps = F / ZP, bx = projX(px, ZP), by = projY(py, ZP), sh = projY(0, ZP);
+    // speed streaks
+    if (!R() && state === "play" && speed() > 18) { g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1.5; for (let i = 0; i < 7; i++) { const sx = (i * 53 + dist * 9) % CW, sy = HZ + 30 + ((i * 97 + dist * 14) % (CH - HZ - 40)); if (Math.abs(sx - CW / 2) > 70) { g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + (sx - CW / 2) * .06, sy + 16); g.stroke(); } } }
+    // runner
+    const ps = F / ZP, s = ps / 100 * 1.3, bx = projX(px, ZP), by = projY(py, ZP), sh = projY(0, ZP);
     g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(bx, sh, 20 * (1 - py * .25), 6, 0, 0, 7); g.fill();
-    g.shadowColor = "#b7ff4a"; g.shadowBlur = 18; g.fillStyle = "#b7ff4a"; g.beginPath(); g.moveTo(bx, by - ps * .55); g.lineTo(bx - ps * .26, by); g.lineTo(bx + ps * .26, by); g.closePath(); g.fill(); g.shadowBlur = 0;
-    g.fillStyle = "#fff"; g.font = "800 22px Inter, sans-serif"; g.textAlign = "left"; g.fillText(`${Math.floor(dist)} m`, 14, 30);
-    if (flash > 0) { g.fillStyle = `rgba(255,60,90,${flash * .5})`; g.fillRect(0, 0, CW, CH); flash = Math.max(0, flash - .04); }
+    const lean = Math.max(-.3, Math.min(.3, (LANES[lane] - px) * .28)), ph = (state === "menu" || state === "dead" ? t : dist) * (state === "menu" ? 5 : 1.15);
+    runner(bx, by, s, ph, lean, py > .02, state === "dead" ? deadT : 0);
+    ptc.forEach(p => { g.globalAlpha = Math.max(0, p.life * 1.6); g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); }); g.globalAlpha = 1;
+    // HUD
+    if (state === "play" || state === "count" || state === "pause" || state === "dead") {
+      g.textAlign = "left"; g.fillStyle = "#fff"; g.font = "800 22px Inter, sans-serif"; g.fillText(`${Math.floor(dist)} m`, 14, 30);
+      g.font = "600 12px Inter, sans-serif"; g.fillStyle = "rgba(255,255,255,.75)"; g.fillText(`${D().name} · best ${bestD()} m`, 14, 48);
+      if (near) g.fillText(`Near misses: ${near}`, 14, 64);
+    }
+    txt.forEach(f => { g.globalAlpha = Math.min(1, f.life * 1.5); g.fillStyle = f.c; g.shadowColor = f.c; g.shadowBlur = 10; g.font = "900 20px Inter, sans-serif"; g.textAlign = "center"; g.fillText(f.s, f.x, f.y); g.shadowBlur = 0; }); g.globalAlpha = 1;
+    if (state === "count") { const n = Math.ceil(cd / .6); g.textAlign = "center"; g.fillStyle = "#fff"; g.shadowColor = "#19e6ff"; g.shadowBlur = 18; g.font = "900 72px Inter, sans-serif"; g.fillText(n >= 1 ? String(n) : "GO!", CW / 2, 150); g.shadowBlur = 0; }
+    if (state === "tut") {
+      const T = ["Swipe left or right to change lane", "Tap to JUMP over the orange block", "Switch lane to dodge the red wall", "Nice! You are ready"], sub = ["Keys: ← → or A D", "Keys: Space or ↑", "Tall walls can't be jumped", ""];
+      g.textAlign = "center"; g.fillStyle = "rgba(8,0,20,.7)"; g.fillRect(14, 56, CW - 28, 70);
+      g.fillStyle = "#b7ff4a"; g.font = "700 12px Inter, sans-serif"; g.fillText(tstep < 3 ? `TUTORIAL ${tstep + 1}/3` : "TUTORIAL COMPLETE", CW / 2, 76);
+      g.fillStyle = "#fff"; g.font = "800 17px Inter, sans-serif"; g.fillText(T[tstep], CW / 2, 99); g.fillStyle = "rgba(255,255,255,.7)"; g.font = "600 12px Inter, sans-serif"; g.fillText(sub[tstep], CW / 2, 117);
+      if (tstep === 0) { const a = Math.sin(performance.now() / 250) * 26; g.fillStyle = "#19e6ff"; g.font = "900 34px Inter, sans-serif"; g.fillText("◀   ▶", CW / 2 + a, 400); }
+    }
+    if (flash > 0) { g.fillStyle = `rgba(255,60,90,${flash * .5})`; g.fillRect(-20, -20, CW + 40, CH + 40); flash = Math.max(0, flash - .04); }
+    g.restore();
+  }
+  function advance(dt) {
+    if (state === "play" || state === "tut") {
+      const n = Math.max(1, Math.ceil(dt / (1 / 60))); for (let i = 0; i < n && (state === "play" || state === "tut"); i++) step(dt / n);
+      if (state === "tut") tutLogic(dt);
+    } else if (state === "count") {
+      cd -= dt; if (Math.ceil(cd / .6) !== Math.ceil((cd + dt) / .6) && cd > 0) sfx("tick");
+      if (cd <= 0) { state = "play"; last = performance.now(); sfx("go"); setUI(); }
+      t += 0; dustT -= dt;
+    } else if (state === "menu") { t += dt; dist += 9 * dt; px = Math.sin(t * .9) * .85; lane = px > .3 ? 2 : px < -.3 ? 0 : 1; }
+    else if (state === "dead") { deadT += dt; t += 0; if (!overShown && deadT > .8) showOver(); }
+    ptc.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 220 * dt; p.life -= dt; }); ptc = ptc.filter(p => p.life > 0);
+    txt.forEach(f => { f.y -= 28 * dt; f.life -= dt; }); txt = txt.filter(f => f.life > 0);
+    shake = Math.max(0, shake - dt);
   }
   function loop(now) {
     if (current !== "neon") return;
     const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
-    if (state === "play") step(dt); draw(); raf = requestAnimationFrame(loop);
+    if (state !== "pause") advance(dt); draw(); raf = requestAnimationFrame(loop);
   }
   cv.addEventListener("pointerdown", e => { e.preventDefault(); sx0 = e.clientX; sy0 = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (x) { } });
   cv.addEventListener("pointerup", e => {
     const dx = e.clientX - sx0, dy = e.clientY - sy0;
     if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); else jump();
   });
+  bP.onclick = pause; bS.onclick = () => { const o = settingsNow(); o.sound = !o.sound; save(); soundIcon(); if (o.sound) sfx("click"); };
+  bK.onclick = () => { sfx("click"); endTut(); };
   keys = k => {
     if (k === "ArrowLeft" || k === "a" || k === "A") move(-1);
     else if (k === "ArrowRight" || k === "d" || k === "D") move(1);
-    else if (k === " " || k === "ArrowUp" || k === "w" || k === "W") jump();
+    else if (k === " " || k === "ArrowUp" || k === "w" || k === "W") {
+      if (state === "menu") $("nrplay") && $("nrplay").click(); else if (state === "pause") resume(); else if (state === "dead") { if (overShown && Date.now() - diedAt > 600) startRun(); } else jump();
+    }
   };
-  cleanup = () => { cancelAnimationFrame(raf); if (state === "play") over(); };
-  if (window.__t) window.__t.neon = { jump, move, get state() { return state; }, get dist() { return dist; }, get lane() { return lane; }, get obs() { return obs; }, get py() { return py; }, get speed() { return speed(); }, force: n => { dist = n; over(); } };
-  reset(); raf = requestAnimationFrame(loop);
+  const onKey = e => { if (current !== "neon") return; if (e.key === "p" || e.key === "P" || e.key === "Escape") { if (state === "pause") resume(); else pause(); } };
+  const onHide = () => { if (document.hidden) pause(); };
+  document.addEventListener("keydown", onKey); document.addEventListener("visibilitychange", onHide); window.addEventListener("blur", onHide);
+  cleanup = () => { cancelAnimationFrame(raf); document.removeEventListener("keydown", onKey); document.removeEventListener("visibilitychange", onHide); window.removeEventListener("blur", onHide); if (state === "play" || state === "pause" || state === "count") { if (dist > 0) over(true); } };
+  if (window.__t) window.__t.neon = {
+    jump, move, pause, resume, startRun, startTut, showMenu,
+    get state() { return state; }, get dist() { return dist; }, get lane() { return lane; }, get obs() { return obs; }, get py() { return py; }, get px() { return px; },
+    get speed() { return speed(); }, get near() { return near; }, get diff() { return diff; }, get tstep() { return tstep; }, get cd() { return cd; },
+    adv: dt => { advance(dt); }, skipCount: () => { cd = .01; }, setDiff: d => { diff = d; },
+    force: n => { dist = n; over(); }
+  };
+  showMenu(); raf = requestAnimationFrame(loop);
 },
 hop() {
   const CW = 360, CH = 540, G = 1400, FLAP = -430, SP = 150, GAP = 150, EVERY = 190;
