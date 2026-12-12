@@ -36,6 +36,16 @@ button:disabled { filter: grayscale(.7); cursor: default; }
 input { width: 110px; padding: 8px; text-align: center; border: 3px solid #4db4ff; }
 .grid { display: grid; gap: 8px; margin: 10px auto; }
 .grid button { margin: 0; aspect-ratio: 1; font-size: 30px; padding: 0; background: #2c2466; color: #fff; }
+.fso { position: relative; }
+.fso.fs { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100vh; height: 100dvh; box-sizing: border-box; background: #05000f; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; overflow: hidden;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.fsbar { width: 100%; max-width: 560px; text-align: center; color: #fff; display: none; }
+.fso.fs .fsbar { display: block; }
+.fso.fs .fsbar p { margin: 0 0 4px; font-size: 15px; }
+.fso.fs .fsbar .pad button { min-width: 64px; padding: 12px 18px; margin: 3px; }
+.fso.fs .fsbar button { font-size: 16px; }
+.fsb { position: absolute; width: 36px; height: 36px; padding: 0; margin: 0; border-radius: 50%; background: rgba(10,0,30,.65); color: #fff; border: 1px solid #19e6ff; font-size: 18px; line-height: 1; z-index: 6; }
+html.fslock, html.fslock body { overflow: hidden; }
 canvas { width: 100%; max-width: 400px; background: #060624; border: 3px solid #42e66c; touch-action: none; }
 .pad button { min-width: 70px; }
 small { display: block; opacity: .8; margin-top: 10px; }
@@ -781,9 +791,70 @@ function show(name) {
   if (["profile", "compete", "weekly", "menu", "board"].includes(name)) refreshState();
   document.body.classList.toggle("home", name === "menu"); markNav(name);
   clearTimeout(timer); keys = null; current = name;
+  if (fsExit) fsExit();
   if (cleanup) { const c = cleanup; cleanup = null; c(); }
   screens[name]();
   window.scrollTo(0, 0);
+}
+// Full screen for the canvas games. Uses the browser's fullscreen mode when there is one (not on iPhone), otherwise a fixed full-window layer.
+// The messages and touch buttons move into the full screen layer while it is open and go back afterwards.
+let fsExit = null;
+function addFullscreen(cv, o) {
+  o = o || {};
+  let inner = o.inner;
+  if (!inner) {
+    inner = document.createElement("div");
+    inner.style.cssText = "position:relative;width:100%;max-width:" + getComputedStyle(cv).maxWidth + ";margin:0 auto";
+    cv.parentNode.insertBefore(inner, cv); inner.appendChild(cv); cv.style.display = "block";
+  }
+  const outer = document.createElement("div"); outer.className = "fso";
+  inner.parentNode.insertBefore(outer, inner);
+  const topBar = document.createElement("div"), botBar = document.createElement("div"); topBar.className = botBar.className = "fsbar";
+  outer.append(topBar, inner, botBar);
+  const btn = document.createElement("button"); btn.className = "fsb"; btn.type = "button"; btn.setAttribute("aria-label", "Full screen");
+  btn.style[o.corner === "top" ? "top" : "bottom"] = "8px"; btn.style.right = "8px";
+  inner.appendChild(btn);
+  const mine = [];
+  let on = false, real = false, saved = null;
+  const api = outer.requestFullscreen || outer.webkitRequestFullscreen;
+  const canReal = !!api && (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const label = () => { btn.innerHTML = on ? "&#10005;" : "&#9974;"; btn.title = on ? "Exit full screen" : "Full screen"; };
+  function fit() {
+    if (!on) return;
+    const W = cv.width, H = cv.height, bars = topBar.offsetHeight + botBar.offsetHeight + 24;
+    const cs = getComputedStyle(outer), aw = outer.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ah = outer.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const k = Math.min(aw / W, Math.max(120, ah - bars) / H);
+    inner.style.width = Math.floor(W * k) + "px";
+  }
+  function move(list, bar) { list.filter(Boolean).forEach(el => { const ph = document.createComment("fs"); el.parentNode.insertBefore(ph, el); mine.push([el, ph]); bar.appendChild(el); }); }
+  function enter() {
+    if (on) return; on = true;
+    saved = { inner: inner.style.cssText, cv: cv.style.cssText };
+    inner.style.maxWidth = "none"; cv.style.maxWidth = "none"; cv.style.width = "100%"; cv.style.height = "auto";
+    move(o.top || [], topBar); move(o.bottom || [], botBar);
+    outer.classList.add("fs"); document.documentElement.classList.add("fslock");
+    if (canReal) { try { const r = api.call(outer, { navigationUI: "hide" }); real = true; if (r && r.catch) r.catch(() => { real = false; }); } catch (e) { real = false; } }
+    if (real && cv.width / cv.height > 1.3) { try { screen.orientation.lock("landscape").catch(() => { }); } catch (e) { } }
+    label(); fit(); setTimeout(fit, 120); window.scrollTo(0, 0);
+  }
+  function leave() {
+    if (!on) return; on = false;
+    if (real && (document.fullscreenElement || document.webkitFullscreenElement) === outer) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { } }
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { }
+    real = false;
+    mine.reverse().forEach(([el, ph]) => { if (ph.parentNode) { ph.parentNode.insertBefore(el, ph); ph.remove(); } }); mine.length = 0;
+    inner.style.cssText = saved.inner; cv.style.cssText = saved.cv;
+    outer.classList.remove("fs"); document.documentElement.classList.remove("fslock"); label();
+    if (fsExit === leave) fsExit = null;
+  }
+  btn.onclick = () => { if (on) leave(); else { fsExit = leave; enter(); } };
+  const onFs = () => { if (on && real && !(document.fullscreenElement || document.webkitFullscreenElement)) leave(); };
+  const onKey = e => { if (on && !real && e.key === "Escape") leave(); };
+  document.addEventListener("fullscreenchange", onFs); document.addEventListener("webkitfullscreenchange", onFs);
+  window.addEventListener("resize", fit); window.addEventListener("orientationchange", () => setTimeout(fit, 250));
+  document.addEventListener("keydown", onKey);
+  label();
+  return { enter, leave, get on() { return on; } };
 }
 function panel(title, html) {
   app.innerHTML = `<div class="panel"><h2>${title}</h2>${html}</div>`;
@@ -1680,6 +1751,7 @@ snake() {
     <div class="pad"><button data-k="ArrowUp" aria-label="Up">&#9650;</button><br><button data-k="ArrowLeft" aria-label="Left">&#9664;</button><button data-k="ArrowDown" aria-label="Down">&#9660;</button><button data-k="ArrowRight" aria-label="Right">&#9654;</button></div>
     <button class="g" onclick="show('snake')">Restart</button><small>Eat numbers in order. Arrows, WASD or buttons. Space pauses.</small>`);
   const g = $("c").getContext("2d");
+  addFullscreen($("c"), { top: [$("msg")], bottom: [app.querySelector(".pad"), app.querySelector("button.g")] });
   let body = [[5,10],[4,10],[3,10]], dir = [1,0], next = dir, score = 0, target = 1, foods = [], paused = false, over = false, paid = false, sess = null;
   playStart("snake").then(s => { sess = s; });
   const awardRun = bonus => { if (paid) return; paid = true; if (score > 0) playFinish(sess, score, dayNumber()); flushSnake(); };
@@ -2110,6 +2182,7 @@ memory() {
 breaker() {
   panel("Brick Breaker", `<p id="msg">Break every brick! Use the arrows or move your mouse.</p><canvas id="c" width="400" height="300"></canvas><div class="pad"><button data-move="-1">◀</button><button data-move="1">▶</button></div><button class="g" onclick="show('breaker')">Restart</button>`);
   const canvas = $("c"), g = canvas.getContext("2d");
+  addFullscreen(canvas, { top: [$("msg")], bottom: [app.querySelector(".pad"), app.querySelector("button.g")] });
   let paddle = 160, ball = {x:200,y:245,dx:3,dy:-3}, score = 0, over = false, move = 0, sess = null;
   playStart("breaker").then(s => { sess = s; });
   const bricks=[];
@@ -2421,6 +2494,7 @@ box() {
     </div>
     <button onclick="show('menu')">Back</button>`);
   const cv = $("bx"), ctx = cv.getContext("2d");
+  addFullscreen(cv, { top: [$("bxTitle"), $("msg")], bottom: [app.querySelector(".pad"), $("bxUndo"), $("bxRestart"), $("bxNext")] });
   const D = { u: [-1, 0], d: [1, 0], l: [0, -1], r: [0, 1] };
   const crateAt = (r, c) => crates.find(k => k.r === r && k.c === c);
   const isWall = (r, c) => r < 0 || c < 0 || r >= H || c >= W || wall[r * W + c];
@@ -2710,13 +2784,14 @@ neon() {
   </style>
     <div id="nrw" style="position:relative;width:100%;max-width:${CW}px;margin:0 auto">
       <canvas id="nrc" width="${CW}" height="${CH}" style="width:100%;height:auto;display:block;border-radius:10px;touch-action:none"></canvas>
-      <button class="nrc" id="nrp" aria-label="Pause" style="right:8px;display:none">&#10074;&#10074;</button>
-      <button class="nrc" id="nrs" aria-label="Sound on or off" style="right:52px;display:none"></button>
+      <button class="nrc" id="nrp" aria-label="Pause" style="right:52px;display:none">&#10074;&#10074;</button>
+      <button class="nrc" id="nrs" aria-label="Sound on or off" style="right:96px;display:none"></button>
       <button id="nrk" style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);margin:0;font-size:14px;padding:6px 12px;display:none;background:#2c2466;color:#fff">Skip tutorial</button>
       <div id="nro"></div>
     </div>
     <p id="msg"></p><button onclick="show('menu')">Back</button>`);
   const cv = $("nrc"), g = cv.getContext("2d"), ov = $("nro"), bP = $("nrp"), bS = $("nrs"), bK = $("nrk");
+  addFullscreen(cv, { inner: $("nrw"), top: [$("msg")], corner: "top" });
   const D = () => DIFF[diff], best = () => data.best.neon || 0, bestD = () => (data.nbd = data.nbd || {})[diff] || 0;
   const speed = () => state === "tut" ? 9 : Math.min(D().cap, D().base + t * D().rate);
   const projY = (h, z) => HZ + (CAMH - h) * F / z, projX = (x, z) => CW / 2 + x * F / z;
@@ -2980,6 +3055,7 @@ hop() {
     <canvas id="hopc" width="${CW}" height="${CH}" style="width:100%;max-width:${CW}px;height:auto;display:block;margin:0 auto;border-radius:10px;touch-action:none;cursor:pointer"></canvas>
     <p id="msg"></p><p class="lead" id="hopbest"></p><button onclick="show('menu')">Back</button>`);
   const cv = $("hopc"), g = cv.getContext("2d");
+  addFullscreen(cv, { top: [$("msg")] });
   const best = () => data.best.hop || 0;
   function reset() { y = CH / 2; vy = 0; pipes = []; score = 0; dist = 0; t = 0; state = "ready"; $("hopbest").textContent = `Best: ${best()}`; say("Tap to start"); }
   function flap() {
@@ -3034,6 +3110,7 @@ runner() {
     <canvas id="runc" width="${CW}" height="${CH}" style="width:100%;max-width:${CW}px;height:auto;display:block;margin:0 auto;border-radius:10px;touch-action:none;cursor:pointer"></canvas>
     <p id="msg"></p><p class="lead" id="runbest"></p><button onclick="show('menu')">Back</button>`);
   const cv = $("runc"), g = cv.getContext("2d"), best = () => data.best.runner || 0, speed = () => Math.min(15, 7 + t * .12);
+  addFullscreen(cv, { top: [$("msg")] });
   function reset() { py = GY; pv = 0; obs = []; dist = 0; t = 0; jumps = 0; nextAt = 300; state = "ready"; $("runbest").textContent = `Best: ${best()} m`; say("Tap to start"); }
   function jump() {
     if (state === "dead") { if (Date.now() - diedAt > 500) reset(); return; }
@@ -3084,6 +3161,7 @@ shooter() {
     <canvas id="shc" width="${CW}" height="${CH}" style="width:100%;max-width:${CW}px;height:auto;display:block;margin:0 auto;border-radius:10px;touch-action:none;cursor:pointer"></canvas>
     <p id="msg"></p><p class="lead" id="shbest"></p><button onclick="show('menu')">Back</button>`);
   const cv = $("shc"), g = cv.getContext("2d"), best = () => data.best.shooter || 0;
+  addFullscreen(cv, { top: [$("msg")] });
   function reset() { sx = CW / 2; shots = []; foes = []; puffs = []; score = 0; lives = 3; t = 0; nextShot = 0; nextFoe = .6; state = "ready"; $("shbest").textContent = `Best: ${best()}`; say("Tap or press a key to start"); }
   function begin() {
     if (state === "dead") { if (Date.now() - diedAt > 500) reset(); return; }
@@ -3170,6 +3248,7 @@ shadow() {
     <button id="shReset" class="y">Restart level (R)</button><button onclick="show('menu')">Back</button>
     <small>Touch the glowing lamps to set a checkpoint. Spikes, saws, pits and the dark are deadly.</small>`);
   const cv = $("sh"), ctx = cv.getContext("2d");
+  addFullscreen(cv, { top: [$("msg")], bottom: [$("shMenu"), $("shPad"), $("shReset")] });
   const keyState = { l: false, r: false, j: false };
   let mode = "menu", li = 0, L = null, raf = 0, last = 0, acc = 0, t = 0, cam = 0, deaths = 0, cp = 0, dying = 0, titleT = 0, wall = 0, levelTime = 0, shake = 0;
   let p, boxes, statics, movers, plates, gates, fog = [];
