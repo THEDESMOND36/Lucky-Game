@@ -361,6 +361,8 @@ input,select,textarea{background:#0b1420!important;color:#fff!important;border:1
 .rna{background:#070b18}.rna b{position:absolute;left:0;right:0;bottom:0;height:30%;background:#8a8a99}.rna i{position:absolute;bottom:30%;width:14px;height:16px;background:#b5b5c4;clip-path:polygon(0 100%,30% 0,80% 20%,100% 100%);animation:rnmv 2s linear infinite}
 .sha{background:#050814}.sha i{position:absolute;left:46%;bottom:14%;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:20px solid #b7ff4a}.sha b{position:absolute;left:49%;width:3px;height:10px;background:#7be0ff;animation:shfire 1s linear infinite}
 @keyframes hpmv{from{right:-10%}to{right:100%}}@keyframes hpfl{50%{transform:translateY(-14px)}}@keyframes rnmv{from{right:-10%}to{right:100%}}@keyframes shfire{from{bottom:30%}to{bottom:100%}}
+.nra{position:absolute;inset:0;background:linear-gradient(#12002e,#7a1aa8 45%,#0a0420 46%)}.nra b{position:absolute;left:50%;bottom:0;width:0;height:55%;border-left:2px solid #19e6ff;border-right:2px solid #ff2fd6;transform:translateX(-50%);width:70%;clip-path:polygon(40% 0,60% 0,100% 100%,0 100%);background:#1d1140}.nra i{position:absolute;left:46%;bottom:14%;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:16px solid #b7ff4a;animation:nrsw 1.6s ease-in-out infinite}
+@keyframes nrsw{25%{transform:translateX(-14px)}75%{transform:translateX(14px)}}
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Word Hunt","description":"Play Word Hunt free online: a new themed word search every day, the same for everyone. Find 6 hidden words and challenge your friends.","url":"https://lucky-game-web.vercel.app/word-hunt/","genre":"Puzzle","playMode":"SinglePlayer","applicationCategory":"Game","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
@@ -371,7 +373,7 @@ input,select,textarea{background:#0b1420!important;color:#fff!important;border:1
 <nav id="nav" aria-label="Main sections"></nav>
 <aside class="side" id="sideL" aria-label="Highlights"></aside>
 <main id="app"></main>
-<section id="about"><h2>About Word Hunt</h2><p>Word Hunt is a word search puzzle. A grid of letters hides six words that share a theme, such as animals, space or Indian cities.</p><p>Drag your finger or mouse across the letters to circle a word, or tap the first and last letter. Words run across, down or diagonally, and your hits stay highlighted.</p><p>A new daily puzzle appears every day, and it is the same for every player. Race the clock and challenge a friend to beat your time.</p><p>You can also play unlimited practice puzzles. Use Hint if you get stuck and it will show where a word starts.</p><h2>More free games</h2><ul><li><a href="/2048/">2048</a></li><li><a href="/box-pusher/">Box Pusher</a></li><li><a href="/sky-hop/">Sky Hop</a></li><li><a href="/moon-runner/">Moon Runner</a></li><li><a href="/star-defender/">Star Defender</a></li><li><a href="/shadow-walk/">Shadow Walk</a></li><li><a href="/number-quest/">Number Quest</a></li><li><a href="/sneaky-number/">Sneaky Number</a></li><li><a href="/number-snake/">Number Snake</a></li><li><a href="/tic-tac-toe/">Vanishing Tic-Tac-Toe</a></li><li><a href="/memory-match/">Memory Match</a></li><li><a href="/brick-breaker/">Brick Breaker</a></li><li><a href="/whack-a-mole/">Whack-a-Mole</a></li><li><a href="/reaction-rush/">Reaction Rush</a></li></ul><p><a href="/">Back to all games</a></p></section>
+<section id="about"><h2>About Word Hunt</h2><p>Word Hunt is a word search puzzle. A grid of letters hides six words that share a theme, such as animals, space or Indian cities.</p><p>Drag your finger or mouse across the letters to circle a word, or tap the first and last letter. Words run across, down or diagonally, and your hits stay highlighted.</p><p>A new daily puzzle appears every day, and it is the same for every player. Race the clock and challenge a friend to beat your time.</p><p>You can also play unlimited practice puzzles. Use Hint if you get stuck and it will show where a word starts.</p><h2>More free games</h2><ul><li><a href="/2048/">2048</a></li><li><a href="/box-pusher/">Box Pusher</a></li><li><a href="/neon-rush/">Neon Rush</a></li><li><a href="/sky-hop/">Sky Hop</a></li><li><a href="/moon-runner/">Moon Runner</a></li><li><a href="/star-defender/">Star Defender</a></li><li><a href="/shadow-walk/">Shadow Walk</a></li><li><a href="/number-quest/">Number Quest</a></li><li><a href="/sneaky-number/">Sneaky Number</a></li><li><a href="/number-snake/">Number Snake</a></li><li><a href="/tic-tac-toe/">Vanishing Tic-Tac-Toe</a></li><li><a href="/memory-match/">Memory Match</a></li><li><a href="/brick-breaker/">Brick Breaker</a></li><li><a href="/whack-a-mole/">Whack-a-Mole</a></li><li><a href="/reaction-rush/">Reaction Rush</a></li></ul><p><a href="/">Back to all games</a></p></section>
 <aside class="side" id="sideR" aria-label="Trending"></aside>
 <div id="toast" role="status"></div>
 <script src="/config.js"></script>
@@ -593,7 +595,7 @@ const badgeRow = () => (data.badges || []).slice(-12).reverse().map(b =>
 // ---------- score sharing ----------
 function siteLink() { return location.protocol.startsWith("http") ? location.origin + location.pathname : ""; }
 let challenge = null;
-const UNIT = { guess: "tries", memory: "moves", reaction: "ms", words: "sec", runner: "m", shooter: "invaders", hop: "gates" };
+const UNIT = { guess: "tries", memory: "moves", reaction: "ms", words: "sec", runner: "m", shooter: "invaders", hop: "gates", neon: "m" };
 function challengeLink(o) {
   const base = siteLink(); if (!base) return "";
   const who = data.profile && data.profile.name ? data.profile.name.slice(0, 20) : "";
@@ -741,6 +743,7 @@ const BOARDS = {
   g2048: ["2048", "g2048_best", false, v => v + " pts"],
   g2048h: ["2048 Hard", "g2048h_best", false, v => v + " pts"],
   box: ["Box Pusher", "box_best", false, v => v + " levels"],
+  neon: ["Neon Rush", "neon_best", false, v => v + " m"],
   hop: ["Sky Hop", "hop_best", false, v => v + " gates"],
   runner: ["Moon Runner", "runner_best", false, v => v + " m"],
   shooter: ["Star Defender", "shooter_best", false, v => v + " kills"]
@@ -767,7 +770,7 @@ async function loadBoard(tab) {
 
 const NAV = [["menu", "\u{1F3E0}", "Home"], ["games", "\u{1F3AE}", "Games"], ["compete", "\u{1F3C6}", "Compete"], ["shop", "\u{1F6CD}\uFE0F", "Shop"], ["profile", "\u{1F464}", "Profile"], ["customize", "\u{1F3A8}", "Style"]];
 const SECTION = { menu: "menu", games: "games", guess: "games", snake: "games", ttt: "games", tttmode: "games", tttroom: "games", tttplay: "games", tttsearch: "games", tttranked: "games",
-  memory: "games", breaker: "games", whack: "games", reaction: "games", "2048": "games", shadow: "games", hop: "games", runner: "games", shooter: "games", words: "games", box: "games", quest: "games", boss: "games",
+  memory: "games", breaker: "games", whack: "games", reaction: "games", "2048": "games", shadow: "games", neon: "games", hop: "games", runner: "games", shooter: "games", words: "games", box: "games", quest: "games", boss: "games",
   compete: "compete", board: "compete", tttrank: "compete", weekly: "compete", shop: "shop", profile: "profile", awards: "profile", customize: "customize", settings: "customize" };
 function buildNav() {
   $("nav").innerHTML = NAV.map(([id, icon, label]) => `<button data-s="${id}"><span>${icon}</span>${label}</button>`).join("");
@@ -818,6 +821,7 @@ const CARDS = {
     anim: `<div class="shw"><u style="left:30%"></u><u style="left:60%;animation-delay:-1.3s"></u><i></i><b></b></div>` },
   box: { c: "#e0a845", name: "Box Pusher", logo: "\u{1F4E6}", anim: '<div class="bxa"><i></i><b></b><u></u></div>' },
   words: { c: "#6ee7ff", name: "Word Hunt", logo: "\u{1F524}", anim: '<div class="wha"><i>W</i><i>O</i><i>R</i><i>D</i></div>' },
+  neon: { c: "#ff2fd6", name: "Neon Rush", logo: "\u{1F6E3}\uFE0F", anim: '<div class="nra"><i></i><b></b></div>' },
   hop: { c: "#ffd36b", name: "Sky Hop", logo: "\u{1F424}", anim: '<div class="hpa"><i></i><b></b></div>' },
   runner: { c: "#c7c7d8", name: "Moon Runner", logo: "\u{1F680}", anim: '<div class="rna"><i></i><b></b></div>' },
   shooter: { c: "#b7ff4a", name: "Star Defender", logo: "\u{1F47E}", anim: '<div class="sha"><i></i><b></b></div>' },
@@ -825,9 +829,9 @@ const CARDS = {
     anim: `<div class="qst"><b>\u2694\uFE0F</b><i>7</i></div>` },
   boss: { c: "#ff5c5c", name: "Number Boss", logo: "\u{1F479}", anim: `<div class="eyes"><i></i><i></i></div>` }
 };
-const GAME_CAT = { guess: "puzzle", "2048": "puzzle", shadow: "puzzle", hop: "action", runner: "action", shooter: "action", words: "puzzle", box: "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
-const NEW_GAMES = ["hop", "runner", "shooter", "words"];
-const ALL_IDS = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "shadow", "box", "words", "hop", "runner", "shooter", "quest"];
+const GAME_CAT = { guess: "puzzle", "2048": "puzzle", shadow: "puzzle", neon: "action", hop: "action", runner: "action", shooter: "action", words: "puzzle", box: "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
+const NEW_GAMES = ["neon", "hop", "runner", "shooter", "words"];
+const ALL_IDS = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "shadow", "box", "words", "neon", "hop", "runner", "shooter", "quest"];
 const CAT_NAMES = { puzzle: "Puzzle", action: "Action", strategy: "Strategy", story: "Story" };
 const favs = () => (data.fav = (data.fav || []).filter(id => CARDS[id]));
 function toggleFav(id) {
@@ -874,7 +878,7 @@ function bindPortal(cat) {
 }
 
 // ---------- home page: featured game, events, recently played ----------
-const FEATURED_POOL = ["guess", "snake", "ttt", "memory", "breaker", "whack", "2048", "box", "words", "hop", "runner", "shooter"];
+const FEATURED_POOL = ["guess", "snake", "ttt", "memory", "breaker", "whack", "2048", "box", "words", "hop", "runner", "shooter", "neon"];
 const FEATURED_BONUS = 25;
 const dayNumber = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 const featuredId = () => FEATURED_POOL[dayNumber() % FEATURED_POOL.length];
@@ -2671,6 +2675,95 @@ words() {
   menu();
 },
 
+neon() {
+  const CW = 360, CH = 540, HZ = 190, F = 300, CAMH = 2.2, ZP = 3, FAR = 70, LANES = [-1, 0, 1];
+  let lane, px, py, pv, obs, dist, t, state = "ready", raf = 0, last = 0, sess = null, nextAt = 0, diedAt = 0, flash = 0, sx0 = 0, sy0 = 0;
+  panel("Neon Rush", `<p>Race down the neon road. Swipe or use the arrow keys / A and D to change lane. Tap, swipe up or press Space to jump. Blocks you can jump over are low. Tall walls must be dodged.</p>
+    <canvas id="nrc" width="${CW}" height="${CH}" style="width:100%;max-width:${CW}px;height:auto;display:block;margin:0 auto;border-radius:10px;touch-action:none;cursor:pointer"></canvas>
+    <p id="msg"></p><p class="lead" id="nrbest"></p><button onclick="show('menu')">Back</button>`);
+  const cv = $("nrc"), g = cv.getContext("2d"), best = () => data.best.neon || 0, speed = () => Math.min(30, 12 + t * .25);
+  const projY = (h, z) => HZ + (CAMH - h) * F / z, projX = (x, z) => CW / 2 + x * F / z;
+  function reset() { lane = 1; px = 0; py = 0; pv = 0; obs = []; dist = 0; t = 0; nextAt = 22; flash = 0; state = "ready"; $("nrbest").textContent = `Best: ${best()} m`; say("Tap to start"); }
+  const move = d => { if (state !== "play") return; lane = Math.max(0, Math.min(2, lane + d)); };
+  function jump() {
+    if (state === "dead") { if (Date.now() - diedAt > 500) reset(); return; }
+    if (state === "ready") { state = "play"; last = performance.now(); sess = null; playStart("neon").then(s => { sess = s; }); say(""); return; }
+    if (py <= .01) pv = 8;
+  }
+  function over() {
+    if (state === "dead") return; state = "dead"; diedAt = Date.now(); flash = 1;
+    const m = Math.floor(dist), r = finishAction("neon", m, sess, s => Math.min(Math.floor(s / 25), 40) + (s >= 1000 ? 10 : 0));
+    say(`Crash! ${m} m${r.newBest && m > 0 ? " – new best!" : ""}${r.reward ? ` +${r.reward} coins` : ""}. Tap to race again`);
+    $("nrbest").textContent = `Best: ${best()} m`;
+    if (m > 0) offerShare(`I raced ${m} m in Neon Rush on Lucky Number Arcade! Can you beat me?`, { game: "neon", score: m });
+  }
+  function spawn() {
+    const r = Math.random(), a = Math.random() * 3 | 0;
+    if (r < .35) obs.push({ l: a, z: FAR, h: .55 });                         // low block: jump
+    else if (r < .65) obs.push({ l: a, z: FAR, h: 1.7 });                    // tall wall: dodge
+    else if (r < .85) { const b = (a + 1 + (Math.random() * 2 | 0)) % 3; [0, 1, 2].filter(l => l !== a).forEach(l => obs.push({ l, z: FAR, h: 1.7 })); void b; }   // two walls, one open lane
+    else [0, 1, 2].forEach(l => obs.push({ l, z: FAR, h: .55 }));            // low bar across the road: jump
+    nextAt = Math.max(12, speed() * .95) + Math.random() * 6;
+  }
+  function step(dt) {
+    t += dt; const sp = speed(), d = sp * dt; dist += d;
+    px += (LANES[lane] - px) * Math.min(1, 14 * dt);
+    pv -= 22 * dt; py = Math.max(0, py + pv * dt); if (py === 0 && pv < 0) pv = 0;
+    obs.forEach(o => { o.z -= d; }); nextAt -= d; if (nextAt <= 0) spawn();
+    obs = obs.filter(o => o.z > 0.4);
+    for (const o of obs) if (o.z < ZP + .5 && o.z > ZP - .5 && Math.abs(LANES[o.l] - px) < .62 && py < o.h - .08) over();
+  }
+  function quad(a, b, c, d, col) { g.fillStyle = col; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); g.fill(); }
+  function box(l, z, h, col, top) {
+    const x0 = LANES[l] - .4, x1 = LANES[l] + .4, zb = z + .9;
+    const fb = projY(0, z), ft = projY(h, z), tb = projY(h, zb);
+    quad([projX(x0, z), ft], [projX(x1, z), ft], [projX(x1, z), fb], [projX(x0, z), fb], col);
+    quad([projX(x0, z), ft], [projX(x1, z), ft], [projX(x1, zb), tb], [projX(x0, zb), tb], top);
+    g.strokeStyle = "#fff"; g.globalAlpha = .55; g.lineWidth = 1.5; g.strokeRect(projX(x0, z), ft, projX(x1, z) - projX(x0, z), fb - ft); g.globalAlpha = 1;
+  }
+  function draw() {
+    const sky = g.createLinearGradient(0, 0, 0, HZ); sky.addColorStop(0, "#12002e"); sky.addColorStop(1, "#7a1aa8"); g.fillStyle = sky; g.fillRect(0, 0, CW, HZ);
+    g.fillStyle = "#ff5fa8"; g.beginPath(); g.arc(CW / 2, HZ - 10, 48, Math.PI, 0); g.fill();
+    g.fillStyle = "#0a0420"; g.fillRect(0, HZ, CW, CH - HZ);
+    // road strips from far to near
+    const off = dist % 4;
+    for (let z = FAR; z > 1; z -= .9) {
+      const z0 = z, z1 = z - .9, y0 = projY(0, z0), y1 = projY(0, Math.max(.5, z1)), hw = 1.5, band = Math.floor((z + off) / 2) % 2;
+      quad([projX(-hw, z0), y0], [projX(hw, z0), y0], [projX(hw, z1), y1], [projX(-hw, z1), y1], band ? "#1d1140" : "#241552");
+      quad([projX(-hw - .12, z0), y0], [projX(-hw, z0), y0], [projX(-hw, z1), y1], [projX(-hw - .12, z1), y1], "#19e6ff");
+      quad([projX(hw, z0), y0], [projX(hw + .12, z0), y0], [projX(hw + .12, z1), y1], [projX(hw, z1), y1], "#ff2fd6");
+      if (band) for (const lx of [-.5, .5]) quad([projX(lx - .03, z0), y0], [projX(lx + .03, z0), y0], [projX(lx + .03, z1), y1], [projX(lx - .03, z1), y1], "rgba(255,255,255,.35)");
+    }
+    // roadside pylons
+    for (let z = FAR - (dist % 8); z > 2; z -= 8) for (const sx of [-2.3, 2.3]) { const w = 5 / z * 6; g.fillStyle = sx < 0 ? "#19e6ff" : "#ff2fd6"; g.fillRect(projX(sx, z) - w / 2, projY(2.2, z), w, projY(0, z) - projY(2.2, z)); }
+    // obstacles, far to near
+    [...obs].sort((a, b) => b.z - a.z).forEach(o => o.h > 1 ? box(o.l, o.z, o.h, "#ff2f5f", "#ff8aa5") : box(o.l, o.z, o.h, "#ffb02f", "#ffe08a"));
+    // player
+    const ps = F / ZP, bx = projX(px, ZP), by = projY(py, ZP), sh = projY(0, ZP);
+    g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(bx, sh, 20 * (1 - py * .25), 6, 0, 0, 7); g.fill();
+    g.shadowColor = "#b7ff4a"; g.shadowBlur = 18; g.fillStyle = "#b7ff4a"; g.beginPath(); g.moveTo(bx, by - ps * .55); g.lineTo(bx - ps * .26, by); g.lineTo(bx + ps * .26, by); g.closePath(); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = "#fff"; g.font = "800 22px Inter, sans-serif"; g.textAlign = "left"; g.fillText(`${Math.floor(dist)} m`, 14, 30);
+    if (flash > 0) { g.fillStyle = `rgba(255,60,90,${flash * .5})`; g.fillRect(0, 0, CW, CH); flash = Math.max(0, flash - .04); }
+  }
+  function loop(now) {
+    if (current !== "neon") return;
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+    if (state === "play") step(dt); draw(); raf = requestAnimationFrame(loop);
+  }
+  cv.addEventListener("pointerdown", e => { e.preventDefault(); sx0 = e.clientX; sy0 = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (x) { } });
+  cv.addEventListener("pointerup", e => {
+    const dx = e.clientX - sx0, dy = e.clientY - sy0;
+    if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); else jump();
+  });
+  keys = k => {
+    if (k === "ArrowLeft" || k === "a" || k === "A") move(-1);
+    else if (k === "ArrowRight" || k === "d" || k === "D") move(1);
+    else if (k === " " || k === "ArrowUp" || k === "w" || k === "W") jump();
+  };
+  cleanup = () => { cancelAnimationFrame(raf); if (state === "play") over(); };
+  if (window.__t) window.__t.neon = { jump, move, get state() { return state; }, get dist() { return dist; }, get lane() { return lane; }, get obs() { return obs; }, get py() { return py; }, get speed() { return speed(); }, force: n => { dist = n; over(); } };
+  reset(); raf = requestAnimationFrame(loop);
+},
 hop() {
   const CW = 360, CH = 540, G = 1400, FLAP = -430, SP = 150, GAP = 150, EVERY = 190;
   let y, vy, pipes, score, dist, state = "ready", raf = 0, last = 0, sess = null, t = 0;

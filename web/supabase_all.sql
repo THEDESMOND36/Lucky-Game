@@ -418,12 +418,12 @@ grant execute on function public.trending() to anon, authenticated;
 -- Lets the Trending list count the new games. Run once in Supabase SQL Editor. Re-run it whenever a new game is added.
 alter table public.game_plays drop constraint if exists game_plays_game_check;
 alter table public.game_plays add constraint game_plays_game_check
-  check (game in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow', 'box', 'words', 'hop', 'runner', 'shooter'));
+  check (game in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow', 'box', 'words', 'hop', 'runner', 'shooter', 'neon'));
 
 create or replace function public.count_play(p_game text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if p_game not in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow', 'box', 'words', 'hop', 'runner', 'shooter') then return; end if;
+  if p_game not in ('guess', 'snake', 'ttt', 'memory', 'breaker', 'whack', 'reaction', '2048', 'quest', 'shadow', 'box', 'words', 'hop', 'runner', 'shooter', 'neon') then return; end if;
   insert into public.game_plays (day, game, plays) values ((now() at time zone 'utc')::date, p_game, 1)
     on conflict (day, game) do update set plays = public.game_plays.plays + 1;
 end $$;
@@ -459,9 +459,11 @@ alter table public.balances add column if not exists box_best int not null defau
 alter table public.balances add column if not exists hop_best int not null default 0 check (hop_best between 0 and 1000000);
 alter table public.balances add column if not exists runner_best int not null default 0 check (runner_best between 0 and 1000000);
 alter table public.balances add column if not exists shooter_best int not null default 0 check (shooter_best between 0 and 1000000);
+alter table public.balances add column if not exists neon_best int not null default 0 check (neon_best between 0 and 1000000);
 alter table public.players add column if not exists hop_best int not null default 0 check (hop_best between 0 and 1000000);
 alter table public.players add column if not exists runner_best int not null default 0 check (runner_best between 0 and 1000000);
 alter table public.players add column if not exists shooter_best int not null default 0 check (shooter_best between 0 and 1000000);
+alter table public.players add column if not exists neon_best int not null default 0 check (neon_best between 0 and 1000000);
 alter table public.players add column if not exists box_best int not null default 0 check (box_best between 0 and 100);
 
 create table if not exists public.point_log (
@@ -538,6 +540,7 @@ begin
   new.hop_best := coalesce(b.hop_best, 0);
   new.runner_best := coalesce(b.runner_best, 0);
   new.shooter_best := coalesce(b.shooter_best, 0);
+  new.neon_best := coalesce(b.neon_best, 0);
   return new;
 end $$;
 drop trigger if exists players_server_fields on public.players;
@@ -607,7 +610,7 @@ begin
   elsif p_col = 'memory' then update public.balances set memory_best = least(coalesce(memory_best, p_value), p_value) where user_id = p_uid;
   elsif p_col = 'g2048' then update public.balances set g2048_best = greatest(g2048_best, least(p_value, 1000000)) where user_id = p_uid;
   elsif p_col = 'g2048h' then update public.balances set g2048h_best = greatest(g2048h_best, least(p_value, 1000000)) where user_id = p_uid;
-  elsif p_col in ('hop', 'runner', 'shooter') then
+  elsif p_col in ('hop', 'runner', 'shooter', 'neon') then
     execute format('update public.balances set %I = greatest(%I, least($1, 1000000)) where user_id = $2', p_col || '_best', p_col || '_best') using p_value, p_uid;
   end if;
   update public.players set name = name where id = p_uid;
@@ -642,7 +645,7 @@ declare
   el numeric; since numeric; got int := 0; why text; d int; utc_day int; g int;
 begin
   select * into s from public.game_sessions where id = p_session and user_id = uid for update;
-  if not found or s.status <> 'open' or s.game not in ('snake', 'ttt', 'breaker', 'whack', 'quest', 'shadow', 'words', 'hop', 'runner', 'shooter') then
+  if not found or s.status <> 'open' or s.game not in ('snake', 'ttt', 'breaker', 'whack', 'quest', 'shadow', 'words', 'hop', 'runner', 'shooter', 'neon') then
     raise exception 'no such game';
   end if;
   el := extract(epoch from clock_timestamp() - s.started_at);
@@ -680,16 +683,18 @@ begin
       if d <> 0 and abs(d - utc_day) <= 1 then got := public._grant(uid, 'words', 'D' || d, 30); end if;
       if got = 0 then got := public._grant_game(uid, 'words', 12, 120, p_score); end if;
     end if;
-  elsif s.game in ('hop', 'runner', 'shooter') then
+  elsif s.game in ('hop', 'runner', 'shooter', 'neon') then
     -- Sky Hop: p_score = gates passed. Moon Runner: metres run. Star Defender: enemies destroyed.
-    g := case s.game when 'hop' then 600 when 'runner' then 25000 else 3000 end;
+    g := case s.game when 'hop' then 600 when 'runner' then 25000 when 'neon' then 40000 else 3000 end;
     if p_score is null or p_score < 0 or p_score > g then why := 'bad score';
     elsif s.game = 'hop' and el < 1 + 1.0 * p_score then why := 'too fast';
     elsif s.game = 'runner' and p_score > 16 * el + 5 then why := 'too fast';
     elsif s.game = 'shooter' and p_score > 2.5 * el + 3 then why := 'too fast';
+    elsif s.game = 'neon' and p_score > 32 * el + 5 then why := 'too fast';
     elsif p_score > 0 then
       d := case s.game when 'hop' then least(2 * p_score, 40) + (case when p_score >= 10 then 10 else 0 end)
                        when 'runner' then least(p_score / 15, 40) + (case when p_score >= 500 then 10 else 0 end)
+                       when 'neon' then least(p_score / 25, 40) + (case when p_score >= 1000 then 10 else 0 end)
                        else least(p_score, 40) + (case when p_score >= 30 then 10 else 0 end) end;
       got := public._grant_game(uid, s.game, d, 200, p_score);
       perform public._set_best(uid, s.game, p_score);
@@ -731,7 +736,7 @@ create or replace function public.game_start(p_game text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare uid uuid := public._uid(); s public.game_sessions; delay int;
 begin
-  if p_game not in ('guess', 'boss', 'reaction', 'memory', 'g2048', 'g2048h', 'snake', 'ttt', 'breaker', 'whack', 'quest', 'shadow', 'words', 'hop', 'runner', 'shooter') then raise exception 'unknown game'; end if;
+  if p_game not in ('guess', 'boss', 'reaction', 'memory', 'g2048', 'g2048h', 'snake', 'ttt', 'breaker', 'whack', 'quest', 'shadow', 'words', 'hop', 'runner', 'shooter', 'neon') then raise exception 'unknown game'; end if;
   if (select count(*) from public.game_sessions where user_id = uid and started_at > now() - interval '1 minute') > 40 then
     raise exception 'slow down';
   end if;
