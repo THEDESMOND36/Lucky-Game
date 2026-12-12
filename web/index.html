@@ -3425,7 +3425,7 @@ derp() {
     #dmw.fs iframe{border-radius:0}
     #dmb{position:absolute;top:8px;right:8px;width:36px;height:36px;padding:0;margin:0;border-radius:50%;background:rgba(10,0,30,.65);color:#fff;border:1px solid #16d6c4;z-index:3;font-size:18px;line-height:1}
   </style>
-    <p>A scary monster, a creepy 24-hour store, and a monster that is not very bright. Find the fuse, collect 3 keycards and escape. On a phone, tap the corner button for full screen.</p>
+    <p>A scary monster, a creepy 24-hour store, and a monster that is not very bright. Find the fuse, collect 3 keycards and escape. On a phone, tap the corner button for full screen and turn it sideways. On a computer, the key list is shown in the game.</p>
     <div id="dmw"><iframe id="dmi" src="/derp-mart-game.html" title="Derp Mart" allow="fullscreen; autoplay; pointer-lock" allowfullscreen></iframe><button id="dmb" aria-label="Full screen">&#9974;</button></div>
     <p id="msg"></p><p class="lead" id="dmbest"></p><button onclick="show('menu')">Back</button>`);
   const w = $("dmw"), fr = $("dmi"), bt = $("dmb");
@@ -3450,8 +3450,8 @@ derp() {
   }, 400);
   function setFs(on) {
     fs = on; w.classList.toggle("fs", on); document.documentElement.classList.toggle("fslock", on); bt.innerHTML = on ? "&#10005;" : "&#9974;";
-    if (on) { fsExit = () => setFs(false); try { const p = w.requestFullscreen && w.requestFullscreen({ navigationUI: "hide" }); real = !!p; if (p && p.catch) p.catch(() => { real = false; }); } catch (e) { real = false; } }
-    else { if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) { } } real = false; fsExit = null; }
+    if (on) { fsExit = () => setFs(false); try { const p = w.requestFullscreen && w.requestFullscreen({ navigationUI: "hide" }); real = !!p; if (p && p.catch) p.catch(() => { real = false; }); if (p && p.then && matchMedia("(pointer:coarse)").matches) p.then(() => { try { screen.orientation.lock("landscape").catch(() => { }); } catch (e) { } }, () => { }); } catch (e) { real = false; } }
+    else { if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) { } } real = false; fsExit = null; try { screen.orientation.unlock(); } catch (e) { } }
   }
   const onFs = () => { if (fs && real && !document.fullscreenElement) setFs(false); };
   document.addEventListener("fullscreenchange", onFs);

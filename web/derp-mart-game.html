@@ -10,11 +10,38 @@ p{max-width:34em;margin:4px 16px}
 button{font:700 16px system-ui;min-width:52px;min-height:48px;padding:6px 14px;background:#0d3236;color:#dff;border:2px solid #4aa;border-radius:8px}
 #ui button{width:220px}
 #hud{pointer-events:none;text-shadow:0 1px 3px #000}#info{margin:10px}
-#pad{pointer-events:none;display:flex;flex-wrap:wrap-reverse;align-content:flex-start;justify-content:flex-end;gap:8px;box-sizing:border-box}
-#pad button{pointer-events:auto;margin-bottom:8px;opacity:.85}[hidden]{display:none!important}
+#pad{pointer-events:none;--s:clamp(46px,13vh,66px);--e:calc(env(safe-area-inset-right) + 18px);--l:calc(env(safe-area-inset-left) + 22px);--b:calc(env(safe-area-inset-bottom) + 18px);--J:clamp(104px,34vh,140px);--U:calc(var(--s)*1.5);--m:calc(var(--s)*.8)}
+#pad button{pointer-events:auto;position:absolute;width:var(--s);height:var(--s);min-width:0;min-height:0;padding:0;border-radius:50%;opacity:.92;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:700 10px system-ui;background:#1c2a30e6;border:2px solid #5b7a80;touch-action:none;-webkit-tap-highlight-color:transparent}
+#pad button i{font:normal 22px/1 system-ui}
+#pad button:active,#pad button.on{background:#1b7f86;border-color:#bff}
+#pad .sm{width:var(--m);height:var(--m);border-radius:14px;font-size:9px}
+#pad .sm i{font-size:17px}
+#pad .use{width:var(--U);height:var(--U);right:calc(var(--e) + var(--s)*.9);bottom:calc(var(--b) + var(--s)*.95);border-color:#fc6;background:#4a330ae6}
+#pad .use i{font-size:30px}
+#pad .sw{right:calc(var(--e) + var(--s)*.9 + var(--U) - var(--m)*.2);bottom:calc(var(--b) + var(--s)*.95 + var(--U)*.92)}
+#pad .pau{right:var(--e);bottom:calc(var(--b) + var(--s)*.95 + var(--U)*.62)}
+#pad .grab{right:calc(var(--e) + var(--s)*.5);bottom:var(--b)}
+#pad .lt{left:calc(var(--l) + var(--J) + 8px);bottom:calc(var(--b) + 6px)}
+#pad .run{left:var(--l);bottom:calc(var(--b) + var(--J) + 8px)}
+#pad .duck{left:calc(var(--l) + var(--m) + 8px);bottom:calc(var(--b) + var(--J) + 8px)}
+#pad .wave{right:calc(var(--e) + var(--m) + 8px);top:calc(env(safe-area-inset-top) + 8px)}
+#pad .ful{right:var(--e);top:calc(env(safe-area-inset-top) + 8px)}
+[hidden]{display:none!important}
+@media(pointer:coarse){#info{font-size:12px;line-height:1.35;margin:6px 10px;max-width:46vw}#say{font-size:15px}}
+@media(pointer:fine){#pad,#joy{display:none!important}}
+#joy{--J:clamp(104px,34vh,140px);--l:calc(env(safe-area-inset-left) + 22px);--b:calc(env(safe-area-inset-bottom) + 18px)}
+@media(pointer:coarse){#keys{display:none!important}}
+#joy{position:fixed;left:var(--l,22px);bottom:var(--b,18px);width:var(--J,120px);height:var(--J,120px);border:2px solid #5b7a80;border-radius:50%;background:radial-gradient(#1c2a30cc,#0d171acc);pointer-events:none;z-index:4}
+#joy.fl{margin:calc(var(--J)/-2) 0 0 calc(var(--J)/-2);bottom:auto}
+#joy b{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#3a5058;border:2px solid #7ee}
+#keys{position:fixed;left:10px;bottom:10px;padding:8px 12px;background:#02090bb0;border:1px solid #2a6;border-radius:8px;font:13px/1.7 system-ui;pointer-events:none;text-shadow:none}
+#keys kbd{display:inline-block;min-width:22px;padding:0 6px;margin-right:4px;text-align:center;font:700 12px ui-monospace,monospace;color:#041012;background:#bfeee4;border-radius:4px;box-shadow:0 2px #5a9}
+#keys .t{font-weight:700;color:#7eecd9;margin-bottom:2px}
+#rot{position:fixed;inset:0;z-index:20;background:#02090bf2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px}
+#rot .ph{font-size:64px;animation:rotp 2.2s ease-in-out infinite}@keyframes rotp{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 h1{animation:buzz 4s infinite}@keyframes buzz{92%,96%{opacity:1}94%{opacity:.35}}@media(prefers-reduced-motion){h1{animation:none}}
 meter{width:80px}#fear{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 140px 40px #900}#say{position:fixed;top:32%;width:100%;text-align:center;font:700 20px system-ui;color:#ffe9a0;text-shadow:0 2px 6px #000;pointer-events:none}
-</style></head><body><canvas id="c"></canvas><div id="hud" hidden><div id="info"></div></div><div id="pad" hidden></div><div id="ui"></div><div id="say"></div><div id="fear"></div>
+</style></head><body><canvas id="c"></canvas><div id="hud" hidden><div id="info"></div></div><div id="pad" hidden></div><div id="joy" hidden><b></b></div><div id="keys" hidden></div><div id="rot"><div class="ph">&#128241;</div><h2 style="margin:0">Rotate your phone</h2><p>Derp Mart plays in landscape.</p><button id="rotb" hidden>Full screen</button></div><div id="ui"></div><div id="say"></div><div id="fear"></div>
 <script>
 'use strict';
 /* ===== CONFIG ===== */
@@ -211,7 +238,7 @@ function ambience(dt){const chase=M.state=='chase';if((noteT-=dt)<0){noteT=chase
 
 /* ===== UI ===== */
 function screen(html,buttons){const fe=$('fear');if(fe)fe.style.opacity=0;ui.hidden=false;ui.innerHTML=html;for(const[label,fn]of buttons){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{audio();tone(600,900,.08);fn()};ui.append(b)}$('hud').hidden=$('pad').hidden=true}
-function menu(){mode='menu';screen('<h1>DERP MART</h1><p>Open 24 hours. Unfortunately.</p>',[['Play',pick],['Settings',()=>settings(menu)],['How to play',()=>screen('<p>Find the fuse, fit it at the east wall breaker, collect 3 keycards from the staff rooms, then use E at the shutter.</p><p>WASD move, Shift run, mouse look, E interact, F torch, 1-4 or wheel switch, click use, G wave, T duck, P pause, M mute, Enter full screen.</p><p>Touch: drag left half to move, right half to look.</p>',[['Back',menu]])],['Credits',()=>screen('<p>Derp Mart. Made with Claude. No monsters were harmed.</p>',[['Back',menu]])]])}
+function menu(){mode='menu';screen('<h1>DERP MART</h1><p>Open 24 hours. Unfortunately.</p>',[['Play',pick],['Settings',()=>settings(menu)],['How to play',()=>screen('<p>Find the fuse, fit it at the east wall breaker, collect 3 keycards from the staff rooms, then use E at the shutter.</p><p>WASD move, Shift run, mouse look, E interact, F torch, 1-4 or wheel switch, click use, G wave, T duck, P pause, M mute, Enter full screen.</p><p>Touch: drag with your left thumb to move, drag the right side to look. Buttons: Use (big), Grab, Switch weapon, Light; Run, Duck, Wave, Pause and Full screen are along the top.</p>',[['Back',menu]])],['Credits',()=>screen('<p>Derp Mart. Made with Claude. No monsters were harmed.</p>',[['Back',menu]])]])}
 function pick(){screen('<p>Easy: slow monster, long stuns.<br>Normal: balanced.<br>Hard: fast, sharp ears, short stuns.</p>',[['Easy: sleepy monster',()=>start('easy')],['Normal: proper shift',()=>start('normal')],['Hard: overtime',()=>start('hard')],['Back',menu]])}
 function settings(back){screen('<label>Volume <input id="vol" type="range" max="1" step=".05"></label><label>Look sensitivity <input id="sen" type="range" min=".3" max="2.5" step=".1"></label>',[['Mute / unmute',()=>{muted=!muted;setVol()}],['Back',back]]);for(const[id,k]of[['vol','vol'],['sen','sens']]){$(id).value=opt[k];$(id).oninput=e=>{opt[k]=+e.target.value;store.set('opt',opt);setVol()}}}
 function pause(){if(mode!='play')return;mode='pause';document.exitPointerLock?.();screen('<h1>Paused</h1>',[['Resume',resume],['Settings',()=>settings(()=>{mode='play';pause()})],['Restart',()=>start()],['Quit to menu',menu]])}
@@ -228,18 +255,38 @@ window.DerpMart={event,start,pause,resume:()=>mode=='pause'&&resume(),isRunning:
 /* ===== CONTROLS ===== */
 const cycle=n=>{if(G)G.w=(G.w+n+4)%4};
 const torch=()=>{if(G)G.torch=!G.torch};
-const fullscreen=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()}catch(e){}};
+const fullscreen=()=>{try{if(document.fullscreenElement){document.exitFullscreen();try{screen.orientation?.unlock?.()}catch(e){}}else{const p=document.documentElement.requestFullscreen?.();const lock=()=>{if(matchMedia('(pointer:coarse)').matches)try{screen.orientation?.lock?.('landscape').catch(()=>{})}catch(e){}};p&&p.then?p.then(lock,()=>{}):lock()}}catch(e){}};
 let runBtn=false;
-for(const[label,fn]of[['Use',use],['Switch',()=>cycle(1)],['Grab',interact],['Run',()=>runBtn=!runBtn],['Light',torch],['Wave',wave],['Duck',duck],['Pause',pause],['Full',fullscreen]]){const b=document.createElement('button');b.textContent=label;b.onpointerdown=e=>{e.preventDefault();fn()};$('pad').append(b)}
-onkeydown=e=>{const k=e.code;keys[k]=true;if(mode=='splash')return menu();if(e.repeat)return;if(k=='KeyP'||k=='Escape')mode=='pause'?resume():pause();if(k=='KeyM'){muted=!muted;setVol()}if(mode!='play')return;if(k=='Enter')fullscreen();if(k=='KeyE')interact();if(k=='KeyF')torch();if(k=='KeyG')wave();if(k=='KeyT')duck();if(/^Digit[1-4]$/.test(k))G.w=+k[5]-1};
+const PADB=[['use','&#127919;','Use',use],['grab','&#9995;','Grab',interact],['sm sw','&#128260;','Switch',()=>cycle(1)],['lt','&#128293;','Light',torch],
+['sm run','&#127939;','Run',()=>runBtn=!runBtn],['sm duck','&#129414;','Duck',duck],['sm wave','&#128075;','Wave',wave],['sm pau','&#9208;','Pause',pause],['sm ful','&#9974;','Full',fullscreen]];
+for(const[cls,ic,label,fn]of PADB){const b=document.createElement('button');b.className=cls;b.setAttribute('aria-label',label);b.innerHTML='<i>'+ic+'</i>'+label;b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();fn();if(cls.includes('run'))b.classList.toggle('on',runBtn);if(cls=='lt')b.classList.toggle('on',!!(G&&G.torch))};$('pad').append(b)}
+$('keys').innerHTML='<div class="t">Controls (H hides)</div><kbd>W A S D</kbd>Move<br><kbd>Mouse</kbd>Look<br><kbd>Click</kbd>Use weapon<br><kbd>1-4</kbd><kbd>Wheel</kbd>Switch weapon<br><kbd>E</kbd>Grab / interact<br><kbd>Shift</kbd>Run<br><kbd>F</kbd>Torch<br><kbd>G</kbd>Wave<br><kbd>T</kbd>Duck<br><kbd>P</kbd>Pause<br><kbd>M</kbd>Mute<br><kbd>Enter</kbd>Full screen';
+let keysOn=true;const coarse=matchMedia('(pointer:coarse)').matches;
+const syncKeys=()=>{$('keys').hidden=!(keysOn&&!$('hud').hidden)};
+const portrait=()=>coarse&&innerHeight>innerWidth;
+const syncRot=()=>{const r=$('rot');const show=portrait()&&mode!='splash';r.style.display=show?'flex':'none';$('rotb').hidden=!document.documentElement.requestFullscreen;if(show&&mode=='play')pause()};
+$('rotb').onclick=()=>fullscreen();
+addEventListener('resize',syncRot);addEventListener('orientationchange',syncRot);setInterval(syncRot,700);
+setInterval(syncKeys,300);
+onkeydown=e=>{const k=e.code;keys[k]=true;if(mode=='splash')return menu();if(e.repeat)return;if(k=='KeyH')keysOn=!keysOn;if(k=='KeyP'||k=='Escape')mode=='pause'?resume():pause();if(k=='KeyM'){muted=!muted;setVol()}if(mode!='play')return;if(k=='Enter')fullscreen();if(k=='KeyE')interact();if(k=='KeyF')torch();if(k=='KeyG')wave();if(k=='KeyT')duck();if(/^Digit[1-4]$/.test(k))G.w=+k[5]-1};
 onkeyup=e=>keys[e.code]=false;
 onwheel=e=>cycle(Math.sign(e.deltaY));
 const look=(x,y)=>{P.yaw-=x*.003*opt.sens;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-y*.003*opt.sens))};
 onmousemove=e=>{if(document.pointerLockElement)look(e.movementX,e.movementY)};
 const touches={};
 cv.onpointerdown=e=>{if(mode!='play')return;if(e.pointerType=='mouse'){document.pointerLockElement?use():cv.requestPointerLock?.();return}cv.setPointerCapture(e.pointerId);touches[e.pointerId]={x:e.clientX,y:e.clientY,left:e.clientX<innerWidth/2}};
-cv.onpointermove=e=>{const t=touches[e.pointerId];if(!t)return;if(t.left){move.x=Math.max(-1,Math.min(1,(e.clientX-t.x)/50));move.y=Math.max(-1,Math.min(1,(e.clientY-t.y)/50))}else{look(e.clientX-t.x,e.clientY-t.y);t.x=e.clientX;t.y=e.clientY}};
+cv.onpointermove=e=>{const t=touches[e.pointerId];if(!t)return;if(t.left){const d=t.fixed?JR()*.3:50;move.x=Math.max(-1,Math.min(1,(e.clientX-t.x)/d));move.y=Math.max(-1,Math.min(1,(e.clientY-t.y)/d))}else{look(e.clientX-t.x,e.clientY-t.y);t.x=e.clientX;t.y=e.clientY}};
 cv.onpointerup=cv.onpointercancel=e=>{if(touches[e.pointerId]?.left)move.x=move.y=0;delete touches[e.pointerId]};
+const joy=$('joy'),knob=joy.firstElementChild,JR=()=>joy.getBoundingClientRect().width;
+const joyShow=()=>{joy.hidden=mode!='play'&&mode!='pause'?true:joy.hidden};
+setInterval(()=>{joy.hidden=!coarse||$('hud').hidden},300);
+cv.addEventListener('pointerdown',e=>{const t=touches[e.pointerId];if(mode!='play'||e.pointerType=='mouse'||!t||!t.left)return;const r=joy.getBoundingClientRect();
+ if(e.clientX>=r.left-14&&e.clientX<=r.right+14&&e.clientY>=r.top-14&&e.clientY<=r.bottom+14){t.x=r.left+r.width/2;t.y=r.top+r.height/2;t.fixed=1}
+ else{joy.classList.add('fl');joy.style.left=e.clientX+'px';joy.style.top=e.clientY+'px'}
+ knob.style.transform='none'});
+cv.addEventListener('pointermove',e=>{if(touches[e.pointerId]?.left)knob.style.transform=`translate(${move.x*JR()*.3}px,${move.y*JR()*.3}px)`});
+const joyOff=e=>{if(!Object.values(touches).some(t=>t.left)){joy.classList.remove('fl');joy.style.left=joy.style.top='';knob.style.transform='none'}};
+cv.addEventListener('pointerup',joyOff);cv.addEventListener('pointercancel',joyOff);
 document.onpointerlockchange=()=>{if(!document.pointerLockElement)pause()};
 onblur=()=>{pause();for(const k in keys)keys[k]=false};document.onvisibilitychange=()=>{if(document.hidden)pause()};
 
