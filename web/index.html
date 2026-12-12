@@ -2764,8 +2764,8 @@ neon() {
   const CW = 360, CH = 540, HZ = 190, F = 300, CAMH = 2.2, ZP = 3, FAR = 70, LANES = [-1, 0, 1];
   const DIFF = {
     easy:   { name: "Easy",   base: 10, rate: .18, cap: 22, gap: 1.2,  min: 14, rnd: 7, info: "Slower and roomier" },
-    normal: { name: "Normal", base: 12, rate: .25, cap: 30, gap: .95,  min: 12, rnd: 6, info: "The classic run" },
-    hard:   { name: "Hard",   base: 15, rate: .35, cap: 38, gap: .85,  min: 11, rnd: 5, info: "Fast, tight gaps" }
+    normal: { name: "Normal", base: 13, rate: .28, cap: 32, gap: .95,  min: 12, rnd: 6, info: "Gates, walls and jumps" },
+    hard:   { name: "Hard",   base: 16, rate: .36, cap: 38, gap: .85,  min: 11, rnd: 5, info: "Fast, tight gaps, more gates" }
   };
   let diff = DIFF[data.neonDiff] ? data.neonDiff : "normal";
   let lane, px, py, pv, obs, dist, t, state = "menu", raf = 0, last = 0, sess = null, nextAt = 0, diedAt = 0, deadT = 0, flash = 0, shake = 0;
@@ -2808,7 +2808,7 @@ neon() {
       <small id="nrinfo"></small>
       <button class="nrb" id="nrplay" style="background:#b7ff4a;color:#12002e;font-weight:800">&#9654; Play</button>
       <button class="nrb o" id="nrhow">How to play</button>
-      <small>Swipe &#9664; &#9654; to change lane &middot; Tap to jump<br>Keys: arrows / A D, Space, P to pause</small>`;
+      <small><b style="color:#ffb02f">&#9632;</b> jump &nbsp;<b style="color:#ff2f5f">&#9632;</b> dodge &nbsp;<b style="color:#14b4e0">&#9632;</b> gate sinks: follow the green arrows<br>Swipe &#9664; &#9654; lanes &middot; Tap to jump &middot; P pauses</small>`;
     const info = () => { $("nrinfo").textContent = `${D().info}. Best: ${bd[diff] || 0} m`; };
     info();
     $("nrdd").querySelectorAll("button").forEach(b => b.onclick = () => { diff = b.dataset.d; data.neonDiff = diff; save(); $("nrdd").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); info(); sfx("click"); });
@@ -2862,22 +2862,38 @@ neon() {
       <button class="nrb o" id="nrm">Menu</button>`;
     $("nrag").onclick = startRun; $("nrm").onclick = showMenu;
   }
-  function spawn() {
-    const r = Math.random(), a = Math.random() * 3 | 0;
-    if (r < .35) obs.push({ l: a, z: FAR, h: .55 });
-    else if (r < .65) obs.push({ l: a, z: FAR, h: 1.7 });
-    else if (r < .85) [0, 1, 2].filter(l => l !== a).forEach(l => obs.push({ l, z: FAR, h: 1.7 }));
-    else [0, 1, 2].forEach(l => obs.push({ l, z: FAR, h: .55 }));
-    nextAt = Math.max(D().min, speed() * D().gap) + Math.random() * D().rnd;
+  // Obstacle language: orange = jump over it, red = wall (dodge), cyan = gate (it sinks away, follow the green arrows).
+  // Harder patterns unlock as you get further (sooner on Hard, later on Easy).
+  const UNL = { easy: 1.5, normal: 1, hard: .5 };
+  function pickPattern() {
+    const u = UNL[diff], p = dist;
+    const pool = p < 120 * u ? [["low", 4], ["wall", 3], ["two", 3]]
+      : p < 300 * u ? [["low", 25], ["wall", 20], ["two", 20], ["jgate", 35]]
+      : [["low", 15], ["wall", 15], ["two", 15], ["jgate", 25], ["sink", 30]];
+    let q = Math.random() * pool.reduce((x, y) => x + y[1], 0);
+    for (const [k, w] of pool) if ((q -= w) < 0) return k;
+    return "low";
+  }
+  function spawn(force) {
+    const a = Math.random() * 3 | 0, pat = force || pickPattern();
+    if (pat === "low") obs.push({ l: a, z: FAR, h: .55 });
+    else if (pat === "wall") obs.push({ l: a, z: FAR, h: 1.7 });
+    else if (pat === "two") [0, 1, 2].filter(l => l !== a).forEach(l => obs.push({ l, z: FAR, h: 1.7 }));
+    else if (pat === "jgate") [0, 1, 2].forEach(l => obs.push({ l, z: FAR, h: l === a ? .55 : 1.7, pat }));   // one block stays low, the other two become walls
+    else [0, 1, 2].forEach(l => obs.push(l === a ? { l, z: FAR, h: 1.7, gate: true, pat } : { l, z: FAR, h: 1.7, pat }));   // three walls, one sinks
+    const chain = dist > 350 * UNL[diff] && Math.random() < .35;
+    nextAt = Math.max(D().min, speed() * (chain ? .75 : D().gap)) + Math.random() * D().rnd;
+    return pat;
   }
   function floatText(s, col) { txt.push({ s, x: projX(px, ZP), y: projY(py, ZP) - 80, life: 1, c: col }); }
   function passed(o) {
     if (state === "tut") {
       if (tstep === 1 && o.tut && !tfail) { if (o.dx !== undefined && o.dx < .62) { tstep = 2; tdelay = .9; sfx("near"); } else { tfail = 1; tdelay = .6; floatText("Jump over it!", "#ffe34a"); } }
-      else if (tstep === 2 && o.tut && !tfail) { tstep = 3; tdelay = 1.8; sfx("win"); }
+      else if (tstep === 2 && o.tut && !tfail) { tstep = 3; tdelay = .9; sfx("near"); }
+      else if (tstep === 3 && o.tut && o.gate && !tfail) { tstep = 4; tdelay = 1.8; sfx("win"); }
       return;
     }
-    if (o.dx === undefined) return;
+    if (o.dx === undefined || o.gate) return;
     let msg = null;
     if (o.dx < .62 && py > 0 && o.cl >= -.08 && o.cl < .32) msg = "CLOSE!";
     else if (o.dx >= .62 && o.dx < .95 && o.mh < o.h) msg = "PHEW!";
@@ -2889,7 +2905,7 @@ neon() {
   function hit(o) {
     if (state === "tut") {
       tfail = 1; flash = .8; sfx("crash"); floatText("Try again", "#ff8aa5");
-      obs = obs.filter(x => x !== o); tdelay = .9; return;
+      obs = obs.filter(x => !x.tut); tdelay = .9; return;
     }
     over();
   }
@@ -2899,7 +2915,7 @@ neon() {
     const wasAir = py > .01;
     pv -= 22 * dt; py = Math.max(0, py + pv * dt); if (py === 0 && pv < 0) { pv = 0; if (wasAir) { landed = true; puff(6); } }
     dustT -= dt; if (py < .01 && dustT <= 0) { dustT = .09; puff(1); }
-    obs.forEach(o => { o.pz = o.z; o.z -= d; });
+    obs.forEach(o => { o.pz = o.z; o.z -= d; if (o.gate) o.h = 1.7 * Math.max(0, Math.min(1, (o.z - 12) / 16)); });
     if (state === "play") { nextAt -= d; if (nextAt <= 0) spawn(); }
     obs = obs.filter(o => o.z > 0.4);
     for (const o of obs) {
@@ -2918,7 +2934,8 @@ neon() {
     if (tstep === 1 && !obs.length && !tfail) obs.push({ l: lane, z: 28, h: .55, tut: true });
     else if (tstep === 1 && !obs.length && tfail) { tfail = 0; obs.push({ l: lane, z: 28, h: .55, tut: true }); }
     if (tstep === 2 && !obs.length && tdelay <= 0) { tfail = 0; obs.push({ l: lane, z: 28, h: 1.7, tut: true }); }
-    if (tstep === 3 && tdelay <= 0) endTut();
+    if (tstep === 3 && !obs.length && tdelay <= 0) { tfail = 0; const gl = lane === 1 ? 2 : 1; [0, 1, 2].forEach(l => obs.push({ l, z: 36, h: 1.7, tut: true, gate: l === gl })); }
+    if (tstep === 4 && tdelay <= 0) endTut();
   }
   function quad(a, b, c, d, col) { g.fillStyle = col; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); g.fill(); }
   function box(l, z, h, col, top) {
@@ -2975,7 +2992,12 @@ neon() {
       if (band) for (const lx of [-.5, .5]) quad([projX(lx - .03, z0), y0], [projX(lx + .03, z0), y0], [projX(lx + .03, z1), y1], [projX(lx - .03, z1), y1], "rgba(255,255,255,.35)");
     }
     for (let z = FAR - (dist % 8); z > 2; z -= 8) for (const sx of [-2.3, 2.3]) { const w = 5 / z * 6; g.fillStyle = sx < 0 ? "#19e6ff" : "#ff2fd6"; g.fillRect(projX(sx, z) - w / 2, projY(2.2, z), w, projY(0, z) - projY(2.2, z)); }
-    [...obs].sort((a, b) => b.z - a.z).forEach(o => o.h > 1 ? box(o.l, o.z, o.h, "#ff2f5f", "#ff8aa5") : box(o.l, o.z, o.h, "#ffb02f", "#ffe08a"));
+    // green arrows on the floor show where a sinking gate will open a path
+    obs.filter(o => o.gate).forEach(o => { g.fillStyle = "rgba(61,255,138,.9)"; for (let zz = Math.min(FAR - 1, o.z - 1.5); zz > ZP + 1.2; zz -= 3) { const x = LANES[o.l]; g.beginPath(); g.moveTo(projX(x, zz + 1), projY(0, zz + 1)); g.lineTo(projX(x - .3, zz), projY(0, zz)); g.lineTo(projX(x + .3, zz), projY(0, zz)); g.closePath(); g.fill(); } });
+    [...obs].sort((a, b) => b.z - a.z).forEach(o => {
+      if (o.gate) { if (o.h > .05) box(o.l, o.z, o.h, "#14b4e0", "#9af3ff"); return; }
+      if (o.h > 1) box(o.l, o.z, o.h, "#ff2f5f", "#ff8aa5"); else box(o.l, o.z, o.h, "#ffb02f", "#ffe08a");
+    });
     // speed streaks
     if (!R() && state === "play" && speed() > 18) { g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1.5; for (let i = 0; i < 7; i++) { const sx = (i * 53 + dist * 9) % CW, sy = HZ + 30 + ((i * 97 + dist * 14) % (CH - HZ - 40)); if (Math.abs(sx - CW / 2) > 70) { g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + (sx - CW / 2) * .06, sy + 16); g.stroke(); } } }
     // runner
@@ -2993,9 +3015,9 @@ neon() {
     txt.forEach(f => { g.globalAlpha = Math.min(1, f.life * 1.5); g.fillStyle = f.c; g.shadowColor = f.c; g.shadowBlur = 10; g.font = "900 20px Inter, sans-serif"; g.textAlign = "center"; g.fillText(f.s, f.x, f.y); g.shadowBlur = 0; }); g.globalAlpha = 1;
     if (state === "count") { const n = Math.ceil(cd / .6); g.textAlign = "center"; g.fillStyle = "#fff"; g.shadowColor = "#19e6ff"; g.shadowBlur = 18; g.font = "900 72px Inter, sans-serif"; g.fillText(n >= 1 ? String(n) : "GO!", CW / 2, 150); g.shadowBlur = 0; }
     if (state === "tut") {
-      const T = ["Swipe left or right to change lane", "Tap to JUMP over the orange block", "Switch lane to dodge the red wall", "Nice! You are ready"], sub = ["Keys: ← → or A D", "Keys: Space or ↑", "Tall walls can't be jumped", ""];
+      const T = ["Swipe left or right to change lane", "Tap to JUMP over the orange block", "Switch lane to dodge the red wall", "Cyan walls sink. Take the green path", "Nice! You are ready"], sub = ["Keys: ← → or A D", "Keys: Space or ↑", "Tall walls can't be jumped", "Wait for the gate to drop, then go through", ""];
       g.textAlign = "center"; g.fillStyle = "rgba(8,0,20,.7)"; g.fillRect(14, 56, CW - 28, 70);
-      g.fillStyle = "#b7ff4a"; g.font = "700 12px Inter, sans-serif"; g.fillText(tstep < 3 ? `TUTORIAL ${tstep + 1}/3` : "TUTORIAL COMPLETE", CW / 2, 76);
+      g.fillStyle = "#b7ff4a"; g.font = "700 12px Inter, sans-serif"; g.fillText(tstep < 4 ? `TUTORIAL ${tstep + 1}/4` : "TUTORIAL COMPLETE", CW / 2, 76);
       g.fillStyle = "#fff"; g.font = "800 17px Inter, sans-serif"; g.fillText(T[tstep], CW / 2, 99); g.fillStyle = "rgba(255,255,255,.7)"; g.font = "600 12px Inter, sans-serif"; g.fillText(sub[tstep], CW / 2, 117);
       if (tstep === 0) { const a = Math.sin(performance.now() / 250) * 26; g.fillStyle = "#19e6ff"; g.font = "900 34px Inter, sans-serif"; g.fillText("◀   ▶", CW / 2 + a, 400); }
     }
@@ -3044,7 +3066,7 @@ neon() {
     get state() { return state; }, get dist() { return dist; }, get lane() { return lane; }, get obs() { return obs; }, get py() { return py; }, get px() { return px; },
     get speed() { return speed(); }, get near() { return near; }, get diff() { return diff; }, get tstep() { return tstep; }, get cd() { return cd; },
     adv: dt => { advance(dt); }, skipCount: () => { cd = .01; }, setDiff: d => { diff = d; },
-    force: n => { dist = n; over(); }
+    force: n => { dist = n; over(); }, spawnNow: p => spawn(p), setDist: n => { dist = n; }
   };
   showMenu(); raf = requestAnimationFrame(loop);
 },

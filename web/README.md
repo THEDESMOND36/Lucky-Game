@@ -51,3 +51,7 @@ See the `LICENSE` file. The game may not be sold or redistributed for payment.
 
 ## Credits
 Built with help from Claude (AI).
+
+- **Full screen**: every canvas game (Snake, Brick Breaker, Box Pusher, Shadow Walk, Neon Rush, Sky Hop, Moon Runner, Star Defender) has a full-screen button in the corner. It uses the browser's fullscreen mode, or a full-window layer on iPhone. Messages and touch buttons move inside the screen while it is open.
+
+- **Neon Rush obstacles**: orange = jump, red = wall, cyan = gate that sinks (follow the green floor arrows). A row of three becomes one low block between two walls. Harder rows unlock as you run further (sooner on Hard). Normal is slightly faster than before.
