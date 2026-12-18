@@ -14,6 +14,7 @@
 <meta property="og:description" content="A free neon arcade with 2048, a story quest, a shadow platformer, ranked Tic-Tac-Toe and more. Play in your browser.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%B2%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 * { box-sizing: border-box; }
 :root { --bg1: #060624; --bg2: #35148c; --panel: #140f38; --accent: #ffc928; --shadow: #7a2fd0; }
@@ -419,6 +420,62 @@ header .brand{white-space:nowrap}
 @keyframes pkbl{20%{transform:translate(0,0) scale(1)}50%{transform:translate(-150%,-300%) scale(.5)}100%{transform:translate(-150%,-300%) scale(.5)}}
 .nra{position:absolute;inset:0;background:linear-gradient(#12002e,#7a1aa8 45%,#0a0420 46%)}.nra b{position:absolute;left:50%;bottom:0;width:0;height:55%;border-left:2px solid #19e6ff;border-right:2px solid #ff2fd6;transform:translateX(-50%);width:70%;clip-path:polygon(40% 0,60% 0,100% 100%,0 100%);background:#1d1140}.nra i{position:absolute;left:46%;bottom:14%;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:16px solid #b7ff4a;animation:nrsw 1.6s ease-in-out infinite}
 @keyframes nrsw{25%{transform:translateX(-14px)}75%{transform:translateX(14px)}}
+</style>
+<style id="nav-and-thumbs">
+/* ===== one UI font stack (shorthand "font: ... Inter" had no fallback, so buttons fell back to a serif) ===== */
+:root{--ui:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+html :is(button,.btn,input,select,textarea,header *,#nav *,.brand){font-family:var(--ui)!important}
+
+/* ===== sidebar: single column, icon left / label right, scrolls instead of wrapping ===== */
+@media(min-width:651px){
+  #nav{flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;justify-content:flex-start!important;
+    overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;gap:4px!important;padding:18px 12px 20px!important;scrollbar-width:thin;scrollbar-color:#2b3b4e transparent}
+  #nav button{flex:none!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;width:100%;min-width:0!important;
+    gap:12px!important;padding:11px 13px!important;text-align:left!important;font-size:14px!important;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #nav button span{flex:none;width:24px;text-align:center;font-size:18px;line-height:1}
+  #nav button.on{background:#1c2c3d!important;color:#caff8a!important;border-color:#344c60!important;box-shadow:inset 3px 0 0 var(--accent)!important}
+  #nav .navcta{margin-top:auto!important;position:sticky;bottom:0;justify-content:center!important}
+  #nav .navcta span{width:auto}
+}
+@media(min-width:651px) and (max-width:900px){
+  #nav button{justify-content:center!important;padding:12px 4px!important;font-size:0!important}
+  #nav button span{width:auto;font-size:20px}
+}
+@media(min-width:651px) and (max-height:760px){#nav{padding-top:10px!important;gap:2px!important}#nav button{padding:8px 12px!important}}
+
+/* ===== CrazyGames-style game tiles: artwork-first, big rounded corners, lift + zoom on hover ===== */
+.games,.ep-block .games{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))!important;gap:14px!important}
+.gcard{border:0!important;border-radius:16px!important;background:#101a27!important;overflow:hidden;isolation:isolate;
+  box-shadow:0 2px 10px rgba(0,0,0,.35)!important;transition:transform .18s ease,box-shadow .18s ease!important}
+.gcard:hover:not(:disabled),.gcard:focus-visible{transform:translateY(-5px) scale(1.04)!important;z-index:5;
+  box-shadow:0 14px 30px rgba(0,0,0,.55),0 0 0 2px var(--c)!important;border:0!important}
+.gcard .stage{height:auto!important;aspect-ratio:16/10;border-radius:0;box-shadow:none!important;
+  background:radial-gradient(circle at 30% 20%,color-mix(in srgb,var(--c) 55%,#1a2434),#101a28 75%)!important}
+.gcard .stage .thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;transition:transform .35s ease;user-select:none}
+.gcard:hover:not(:disabled) .thumb{transform:scale(1.09)}
+.gcard .anim{display:none!important}
+.gcard .logo{display:none!important}
+.gcard .stage.noimg .logo{display:flex!important;opacity:1!important}
+.gcard .gname{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:30px 12px 10px!important;border:0!important;text-align:left;
+  font-size:14px!important;font-weight:800!important;color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,.8);
+  background:linear-gradient(180deg,transparent,rgba(5,9,16,.55) 45%,rgba(5,9,16,.92))!important;pointer-events:none}
+.gcard:hover:not(:disabled) .gname{color:var(--c)!important}
+.gcard .fav{top:8px;right:8px;opacity:0;transition:opacity .15s}
+.gcard:hover .fav,.gcard .fav:focus-visible,.gcard .fav.on{opacity:1}
+@media(hover:none){.gcard .fav{opacity:1}}
+.gcard .newb{top:8px;left:8px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.gcard:disabled{opacity:1!important;filter:none!important}
+.gcard:disabled .thumb{filter:grayscale(1) brightness(.45) blur(1.5px)}
+.gcard .lockov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:38px;z-index:1}
+@media(max-width:650px){.games,.ep-block .games{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.gcard{border-radius:13px!important}.gcard .gname{font-size:12px!important;padding:24px 9px 8px!important}}
+
+/* Game of the Day uses the thumbnail too */
+.ep-feature .ep-art{position:relative;overflow:hidden;border-radius:14px!important;padding:0!important;min-height:130px}
+.ep-art .thumb-fill{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
+.ep-art:hover .thumb-fill{transform:scale(1.07)}
+.pt-feat{grid-template-columns:1fr minmax(150px,260px)!important}
+.pt-feat .ep-art{min-height:140px!important}
+@media(max-width:650px){.ep-feature.pt-feat{grid-template-columns:1fr 120px!important}}
 </style>
 </head>
 <body>
@@ -964,6 +1021,8 @@ const CARDS = {
     anim: `<div class="qst"><b>\u2694\uFE0F</b><i>7</i></div>` },
   boss: { c: "#ff5c5c", name: "Number Boss", logo: "\u{1F479}", anim: `<div class="eyes"><i></i><i></i></div>` }
 };
+const THUMB = { guess: "sneaky-number", snake: "number-snake", ttt: "vanishing-tic-tac-toe", memory: "memory-match", breaker: "brick-breaker", whack: "whack-a-mole", reaction: "reaction-rush", "2048": "2048", shadow: "shadow-walk", box: "box-pusher", words: "word-hunt", clash: "world-clash", fight: "street-brawl", derp: "derp-mart", penalty: "penalty-shootout", neon: "neon-rush", hop: "sky-hop", runner: "moon-runner", shooter: "star-defender", quest: "number-quest", boss: "number-boss" };
+const thumbImg = (id, cls = "thumb") => THUMB[id] ? `<img class="${cls}" src="thumbnails/${THUMB[id]}.webp" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.parentNode.classList.add('noimg');this.remove()">` : "";
 const GAME_CAT = { guess: "puzzle", "2048": "puzzle", shadow: "puzzle", neon: "action", penalty: "action", fight: "action", clash: "action", derp: "horror", hop: "action", runner: "action", shooter: "action", words: "puzzle", box: "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
 const NEW_GAMES = ["clash", "fight", "derp", "penalty", "neon", "hop", "runner", "shooter", "words"];
 const ALL_IDS = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "shadow", "box", "words", "neon", "penalty", "derp", "fight", "clash", "hop", "runner", "shooter", "quest"];
@@ -978,12 +1037,12 @@ window.toggleFav = toggleFav;
 function gameGrid(wins, cat = "all", only) {
   const card = id => {
     const k = CARDS[id], on = favs().includes(id);
-    return `<button class="gcard" style="--c:${k.c}" onclick="show('${id}')">${NEW_GAMES.includes(id) ? '<i class="newb">NEW</i>' : ""}<span class="fav${on ? " on" : ""}" role="button" tabindex="0" aria-label="${on ? "Remove from" : "Add to"} favourites" onclick="event.stopPropagation();toggleFav('${id}')">${on ? "\u2665" : "\u2661"}</span><div class="stage"><div class="logo">${k.logo}</div><div class="anim">${k.anim}</div></div><div class="gname">${k.name}</div></button>`;
+    return `<button class="gcard" style="--c:${k.c}" onclick="show('${id}')">${NEW_GAMES.includes(id) ? '<i class="newb">NEW</i>' : ""}<span class="fav${on ? " on" : ""}" role="button" tabindex="0" aria-label="${on ? "Remove from" : "Add to"} favourites" onclick="event.stopPropagation();toggleFav('${id}')">${on ? "\u2665" : "\u2661"}</span><div class="stage">${thumbImg(id)}<div class="logo">${k.logo}</div></div><div class="gname">${k.name}</div></button>`;
   };
   const ids = (only || ALL_IDS).filter(id => cat === "all" || GAME_CAT[id] === cat);
   const showBoss = !only && (cat === "all" || cat === "story");
   const boss = !showBoss ? "" : bossOpen() ? card("boss")
-    : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage"><div class="logo">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
+    : `<button class="gcard" style="--c:#ff5c5c" disabled><div class="stage">${thumbImg("boss")}<div class="lockov">\u{1F512}</div></div><div class="gname">Boss locked (${wins}/3 wins)</div></button>`;
   return `<div class="games">${ids.map(card).join("")}${boss}</div>`;
 }
 // portal-style sections shared by Home and Games: search, category chips, rows
@@ -1755,7 +1814,7 @@ menu() {
  const hq0=headerQuery; headerQuery="";
  app.innerHTML=`<div class="hero"><div><div class="tag">LUCKY NUMBER ARCADE</div><h1>PLAY &middot; CHALLENGE &middot; WIN</h1><div class="pill">&#127918; FREE ONLINE GAMES &middot; NO DOWNLOAD NEEDED!</div></div><div class="mascot">\u{1F94A}</div></div>${portalBar("all",hq0)}
  ${events.map(e=>`<div class="banner ep-banner" style="--c:${e.color}"><b>${e.name}</b> &middot; ${e.text}</div>`).join("")}
- <section class="pt-top"><article class="ep-feature pt-feat"><div><small>GAME OF THE DAY</small><h2>${fk.name}</h2><p>${claimed?"Daily bonus claimed":`Play today for up to ${FEATURED_BONUS} bonus coins.`}</p><button onclick="show('${fid}')">Play now \u2192</button></div><button class="ep-art" style="--c:${fk.c}" onclick="show('${fid}')" aria-label="Play ${fk.name}">${fk.logo}</button></article>
+ <section class="pt-top"><article class="ep-feature pt-feat"><div><small>GAME OF THE DAY</small><h2>${fk.name}</h2><p>${claimed?"Daily bonus claimed":`Play today for up to ${FEATURED_BONUS} bonus coins.`}</p><button onclick="show('${fid}')">Play now \u2192</button></div><button class="ep-art" style="--c:${fk.c}" onclick="show('${fid}')" aria-label="Play ${fk.name}">${thumbImg(fid,"thumb-fill")||fk.logo}</button></article>
  <section class="ep-box pt-miss"><small>TODAY'S MISSIONS</small>${dailyCard()}<div class="pt-stats"><span><b>${data.coins}</b> coins</span><span><b>${data.points||0}</b> points</span><button class="ep-alt" onclick="show('compete')">Compete</button><button class="ep-alt" onclick="show('board')">Leaderboard</button></div></section></section>
  <div id="gsections">${portalHTML("all",hq0)}</div>
  <footer class="ep-footer"><b>Lucky Number Arcade</b><a href="${DOWNLOAD}">Windows app download \u2197</a></footer>`;
