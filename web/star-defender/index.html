@@ -344,6 +344,44 @@ input,select,textarea{background:#0b1420!important;color:#fff!important;border:1
 .bxgrid button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .bxgrid small{color:#ffc928!important;min-height:1em;display:block}
 </style>
+<style id="header-redesign">
+header{display:grid!important;grid-template-columns:auto minmax(160px,520px) auto;align-items:center;gap:18px;padding:10px 24px!important}
+header .brand{white-space:nowrap}
+.hsearch{display:flex}
+.hsearch input{width:100%;padding:10px 16px!important;border-radius:999px!important;background:#0f1927!important;border:1px solid #2b3b4e!important;color:#eaf1f8!important;font-size:14px!important}
+.hsearch input::placeholder{color:#7e8fa1}
+.hactions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;justify-content:flex-end}
+.hactions .icon{width:38px;height:38px;padding:0!important;display:flex;align-items:center;justify-content:center;border-radius:50%!important;font-size:16px}
+#hboard,#hdaily{white-space:nowrap;padding:9px 14px!important}
+.navcta{display:flex!important;margin-top:10px!important;background:var(--accent)!important;color:#10170b!important;font-weight:800!important;justify-content:center!important;border:0!important}
+.navcta:hover{filter:brightness(1.08)}
+@media(max-width:1180px){#hboard span,#hdaily span{display:inline}#hboard,#hdaily{font-size:0!important;padding:9px 11px!important}#hboard::after{content:"\1F3C6";font-size:16px}#hdaily::after{content:"\1F4C5";font-size:16px}}
+@media(max-width:900px){header{grid-template-columns:auto 1fr auto;padding:8px 12px!important}.hsearch{min-width:0}#hboard,#hdaily{display:none!important}}
+@media(max-width:650px){.hsearch{display:none}header{grid-template-columns:auto auto;column-gap:6px;padding:8px 8px!important}#hprofile{display:none!important}.hactions{gap:4px!important}.hactions .icon{width:32px!important;height:32px!important;font-size:14px!important}#coins{font-size:11px!important;padding:6px 8px!important}.brand{font-size:14px!important}}
+@media(max-width:400px){.btxt{display:none}}
+#gsearch{display:none!important}
+.pt-search{gap:0!important}
+/* vivid per-game thumbnails */
+.stage{background:radial-gradient(circle at 30% 20%,color-mix(in srgb,var(--c) 55%,#1a2434),color-mix(in srgb,var(--c) 18%,#101a28) 70%)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
+.logo{font-size:52px!important;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
+.gname{font-weight:800!important;font-size:14px!important;background:linear-gradient(180deg,#182536,#121c29)!important;border-top:2px solid var(--c)!important}
+.gcard{box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)!important}
+.gcard:hover{box-shadow:0 0 22px color-mix(in srgb,var(--c) 55%,transparent)!important}
+@media(hover:none){.anim{opacity:1!important}.logo{opacity:0!important}.anim *{animation-play-state:running!important}}
+/* home hero banner */
+.hero{position:relative;overflow:hidden;border-radius:16px;padding:30px 28px;margin-bottom:22px;display:flex;align-items:center;justify-content:space-between;gap:20px;
+  background:linear-gradient(120deg,#2a0f5e,#5a1fb8 45%,#9a1fd6 75%,#ff5fa8);border:1px solid #6a3fd6;box-shadow:0 0 40px rgba(130,60,220,.35)}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 20%,rgba(255,255,255,.18),transparent 55%);pointer-events:none}
+.hero h1{margin:4px 0;font-size:clamp(26px,3.6vw,44px)!important;color:#fff!important;text-shadow:2px 2px 0 #3a1a7a,0 0 18px rgba(255,255,255,.35)!important;letter-spacing:.5px}
+.hero .tag{color:#ffe27a;font-weight:800;font-size:13px;letter-spacing:3px}
+.hero .sub{color:#f0e6ff;font-size:14px;margin-top:4px}
+.hero .mascot{font-size:88px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.4));flex:none;animation:heroPunch 2.6s ease-in-out infinite}
+@keyframes heroPunch{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(-4deg)}}
+.hero .pill{display:inline-block;margin-top:10px;background:rgba(10,5,25,.4);border:1px solid #ffe27a;color:#ffe27a;font-weight:800;font-size:12px;letter-spacing:1px;padding:7px 14px;border-radius:999px}
+@media(max-width:650px){.hero{flex-direction:column;text-align:center;padding:22px 16px}.hero .mascot{font-size:60px}}
+
+@media(max-width:650px){#nav button[data-s="board"],#nav button[data-s="awards"],#nav button[data-s="daily"],.navcta{display:none!important}}
+</style>
 <style id="about-css">#about{margin:0 28px 70px 230px;padding:0 24px;max-width:1320px;color:#9eafc1;font-size:14px;line-height:1.7}#about h2{font-size:18px!important;color:#c9d6e3!important}#about a{color:#b7ff4a;text-decoration:none}#about ul{padding-left:18px}@media(max-width:900px){#about{margin:0 10px 80px 76px;padding:0 10px}}@media(max-width:650px){#about{margin:0 0 90px;padding:0 16px}}</style>
 <style id="portal-css">
 .pt-search{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 18px}
@@ -386,7 +424,7 @@ input,select,textarea{background:#0b1420!important;color:#fff!important;border:1
 </head>
 <body>
 <div id="sky"></div>
-<header><b class="brand">Lucky Number Arcade</b><div class="mid"><button class="icon g" id="musicBtn" aria-label="Music on or off">&#127925;</button><button class="icon v" onclick="show('settings')" aria-label="Settings">&#9881;&#65039;</button></div><div class="btn v" id="coins"></div></header>
+<header><b class="brand">&#127920; <span class="btxt">Lucky Number Arcade</span></b><div class="hsearch"><input id="hsearch" type="search" placeholder="Search games and categories..." aria-label="Search games and categories" autocomplete="off"></div><div class="hactions"><button class="btn y" id="hboard">&#127942; Leaderboard</button><button class="btn v" id="hdaily">&#128197; Daily Challenge</button><button class="icon" id="hprofile" aria-label="Profile">&#128100;</button><button class="icon" id="hbell" aria-label="Notifications">&#128276;</button><button class="icon g" id="musicBtn" aria-label="Music on or off">&#127925;</button><button class="icon v" onclick="show('settings')" aria-label="Settings">&#9881;&#65039;</button><div class="btn v" id="coins"></div></div></header>
 <noscript><p style="padding:20px;color:#fff">Lucky Number Arcade needs JavaScript to run. Please turn it on in your browser.</p></noscript>
 <nav id="nav" aria-label="Main sections"></nav>
 <aside class="side" id="sideL" aria-label="Highlights"></aside>
@@ -790,23 +828,34 @@ async function loadBoard(tab) {
   } catch (e) { box.textContent = "Could not load the leaderboard. Please try again."; console.warn(e.message); }
 }
 
-const NAV = [["menu", "\u{1F3E0}", "Home"], ["games", "\u{1F3AE}", "Games"], ["compete", "\u{1F3C6}", "Compete"], ["shop", "\u{1F6CD}\uFE0F", "Shop"], ["profile", "\u{1F464}", "Profile"], ["customize", "\u{1F3A8}", "Style"]];
+const NAV = [["menu", "\u{1F3E0}", "Home"], ["games", "\u{1F3AE}", "Games"], ["board", "\u{1F3C6}", "Leaderboard"], ["awards", "\u2B50", "Achievements"], ["daily", "\u{1F4C5}", "Daily Challenges"], ["compete", "\u{1F3C1}", "More"], ["shop", "\u{1F6CD}\uFE0F", "Shop"], ["profile", "\u{1F464}", "Profile"], ["customize", "\u{1F3A8}", "Style"]];
 const SECTION = { menu: "menu", games: "games", guess: "games", snake: "games", ttt: "games", tttmode: "games", tttroom: "games", tttplay: "games", tttsearch: "games", tttranked: "games",
   memory: "games", breaker: "games", whack: "games", reaction: "games", "2048": "games", shadow: "games", neon: "games", penalty: "games", derp: "games", fight: "games", clash: "games", hop: "games", runner: "games", shooter: "games", words: "games", box: "games", quest: "games", boss: "games",
-  compete: "compete", board: "compete", tttrank: "compete", weekly: "compete", shop: "shop", profile: "profile", awards: "profile", customize: "customize", settings: "customize" };
+  compete: "compete", board: "board", tttrank: "compete", weekly: "compete", shop: "shop", profile: "profile", awards: "awards", customize: "customize", settings: "customize" };
 function buildNav() {
-  $("nav").innerHTML = NAV.map(([id, icon, label]) => `<button data-s="${id}"><span>${icon}</span>${label}</button>`).join("");
-  $("nav").querySelectorAll("button").forEach(b => b.onclick = () => show(b.dataset.s));
+  $("nav").innerHTML = NAV.map(([id, icon, label]) => `<button data-s="${id}"><span>${icon}</span>${label}</button>`).join("")
+    + '<button class="navcta" id="navMore" type="button"><span>\u{1F579}\uFE0F</span>Play More Games!</button>';
+  $("nav").querySelectorAll("button[data-s]").forEach(b => b.onclick = () => { if (b.dataset.s === "daily") showDaily(); else show(b.dataset.s); });
+  $("navMore").onclick = () => show("games");
 }
 const markNav = name => $("nav").querySelectorAll("button").forEach(b => { const on = b.dataset.s === SECTION[name]; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+let headerQuery = "";
+function showDaily() {
+  const go = () => { const el = document.querySelector(".daily"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  if (current !== "menu") { show("menu"); requestAnimationFrame(() => requestAnimationFrame(go)); } else go();
+}
 function show(name) {
   wk(); dayState(); rememberGame(name);
+  if ($("hsearch")) $("hsearch").value = ["menu", "games"].includes(name) ? headerQuery : "";
   if (["profile", "compete", "weekly", "menu", "board"].includes(name)) refreshState();
   document.body.classList.toggle("home", name === "menu"); markNav(name);
   clearTimeout(timer); keys = null; current = name;
   if (fsExit) fsExit();
   if (cleanup) { const c = cleanup; cleanup = null; c(); }
   screens[name]();
+  if (!["menu", "games"].includes(name) && $("hsearch")) {
+    $("hsearch").oninput = e => { headerQuery = e.target.value; show("games"); };
+  }
   window.scrollTo(0, 0);
 }
 // Full screen for the canvas games. Uses the browser's fullscreen mode when there is one (not on iPhone), otherwise a fixed full-window layer.
@@ -955,10 +1004,12 @@ function portalHTML(cat, q) {
 function portalBar(cat, q) {
   return `<div class="pt-search"><input id="gsearch" type="search" placeholder="Search games" autocomplete="off" aria-label="Search games" value="${(q || "").replace(/"/g, "")}"><div class="tabs cats" id="gcats">${["all", ...Object.keys(CAT_NAMES)].map(k => `<button data-c="${k}" class="${k === cat ? "on" : ""}">${k === "all" ? "All" : CAT_NAMES[k]}</button>`).join("")}</div></div>`;
 }
-function bindPortal(cat) {
-  let c = cat, q = "";
+function bindPortal(cat, initialQ) {
+  let c = cat, q = initialQ || "";
   const out = $("gsections"), draw = () => { out.innerHTML = portalHTML(c, q); };
   $("gsearch").oninput = e => { q = e.target.value; draw(); };
+  $("hsearch").oninput = e => { q = e.target.value; $("gsearch").value = q; draw(); };
+  if (q) draw();
   app.querySelectorAll("#gcats [data-c]").forEach(b => b.onclick = () => {
     c = b.dataset.c; app.querySelectorAll("#gcats [data-c]").forEach(x => x.classList.toggle("on", x === b)); draw();
   });
@@ -1702,13 +1753,14 @@ awards() {
 
 menu() {
  const fid=featuredId(), fk=CARDS[fid], claimed=data.featuredDay===dayNumber(), events=activeEvents();
- app.innerHTML=`${portalBar("all")}
+ const hq0=headerQuery; headerQuery="";
+ app.innerHTML=`<div class="hero"><div><div class="tag">LUCKY NUMBER ARCADE</div><h1>PLAY &middot; CHALLENGE &middot; WIN</h1><div class="pill">&#127918; FREE ONLINE GAMES &middot; NO DOWNLOAD NEEDED!</div></div><div class="mascot">\u{1F94A}</div></div>${portalBar("all",hq0)}
  ${events.map(e=>`<div class="banner ep-banner" style="--c:${e.color}"><b>${e.name}</b> &middot; ${e.text}</div>`).join("")}
  <section class="pt-top"><article class="ep-feature pt-feat"><div><small>GAME OF THE DAY</small><h2>${fk.name}</h2><p>${claimed?"Daily bonus claimed":`Play today for up to ${FEATURED_BONUS} bonus coins.`}</p><button onclick="show('${fid}')">Play now \u2192</button></div><button class="ep-art" style="--c:${fk.c}" onclick="show('${fid}')" aria-label="Play ${fk.name}">${fk.logo}</button></article>
  <section class="ep-box pt-miss"><small>TODAY'S MISSIONS</small>${dailyCard()}<div class="pt-stats"><span><b>${data.coins}</b> coins</span><span><b>${data.points||0}</b> points</span><button class="ep-alt" onclick="show('compete')">Compete</button><button class="ep-alt" onclick="show('board')">Leaderboard</button></div></section></section>
- <div id="gsections">${portalHTML("all","")}</div>
+ <div id="gsections">${portalHTML("all",hq0)}</div>
  <footer class="ep-footer"><b>Lucky Number Arcade</b><a href="${DOWNLOAD}">Windows app download \u2197</a></footer>`;
- bindPortal("all");
+ bindPortal("all",hq0);
  $("sideL").innerHTML=sideLeft(); $("sideR").innerHTML=sideRight(); fillSide();
 },guess() {
   let number = rand(1, 50), tries = 0, low = 1, high = 50, done = false, hinted = false, S = null, busy = false, gone = false;
@@ -1792,6 +1844,7 @@ snake() {
   let body = [[5,10],[4,10],[3,10]], dir = [1,0], next = dir, score = 0, target = 1, foods = [], paused = false, over = false, paid = false, sess = null;
   playStart("snake").then(s => { sess = s; });
   const awardRun = bonus => { if (paid) return; paid = true; if (score > 0) playFinish(sess, score, dayNumber()); flushSnake(); };
+  if (window.__t) window.__t.sn = { set: v => { score = v; }, award: awardRun };
   cleanup = () => { if (!over) { over = true; awardRun(false); } };
   const hit = (list, x, y) => list.some(p => p[0] === x && p[1] === y);
   function fill() {
@@ -1902,8 +1955,9 @@ tttroom() {
 },
 
 games(cat="all") {
- panel("Game Library",`<div class="ep-library-head"><div><small>THE ARCADE COLLECTION</small><h2>Choose your next challenge</h2></div><b>${Object.keys(CARDS).length}<small>GAMES</small></b></div>${portalBar(cat)}<div id="gsections">${portalHTML(cat,"")}</div>`);
- bindPortal(cat);
+ const hq0=headerQuery; headerQuery="";
+ panel("Game Library",`<div class="ep-library-head"><div><small>THE ARCADE COLLECTION</small><h2>Choose your next challenge</h2></div><b>${Object.keys(CARDS).length}<small>GAMES</small></b></div>${portalBar(cat,hq0)}<div id="gsections">${portalHTML(cat,hq0)}</div>`);
+ bindPortal(cat,hq0);
 },compete() {
   const w = wk(), left = (weekId() + 7) * 864e5 - Date.now(), days = Math.floor(left / 864e5), hours = Math.floor(left % 864e5 / 36e5);
   panel("Compete", `<button class="hub y" onclick="show('weekly')">&#127937; Weekly Tournament<small>Ends in ${days}d ${hours}h &middot; your points ${weekPoints()} &middot; challenges ${w.done.length}/3</small></button>
@@ -2248,6 +2302,7 @@ breaker() {
 "2048"() {
   let hard = !!(tttCfgHard48.on), n = hard ? 5 : 4, board = [], score = 0, over = false, rewarded = {}, wonShown = false, started = false;
   let S = null, seedv = 1, moves = "", gone = false, initTok = 0;
+  if (window.__t) window.__t.g48 = { get moves() { return moves; }, get score() { return score; }, get S() { return S; }, get board() { return board; } };
   // Tiles appear from a shared random sequence. Signed in, the database gives the seed and replays your moves to check your score.
   const nextRand = () => (seedv = (seedv * 48271) % 2147483647);
   const rnd = k => nextRand() % k;
@@ -4520,8 +4575,13 @@ data.equip = Object.assign({ theme: "default", snake: "classic", marks: "classic
 if (data.wins.length) unlock("first_win");
 if (data.wins.includes("ttt")) unlock("tactician");
 if (data.wins.includes("boss")) unlock("boss");
-buildNav(); buildSky(equippedItem("bg").key); applyTheme(); save(); Sound.hook(); show("menu");
-const hp = location.hash.slice(1).split("&"), deep = hp[0];
+buildNav(); buildSky(equippedItem("bg").key); applyTheme(); save(); Sound.hook();
+$("hboard").onclick = () => show("board");
+$("hdaily").onclick = () => showDaily();
+$("hprofile").onclick = () => show("profile");
+$("hbell").onclick = () => say("No new notifications yet. Check back after you play!");
+show("menu");
+window.__t=window.__t||{}; const hp = location.hash.slice(1).split("&"), deep = hp[0];
 if (deep && deep !== "menu" && screens[deep]) {
   const q = new URLSearchParams(hp.slice(1).join("&")), sc = Number(q.get("s"));
   if (sc > 0 && sc < 1e7) challenge = { game: deep, score: Math.round(sc), low: q.get("d") === "l", from: (q.get("n") || "").slice(0, 20), mode: ["h", "d"].includes(q.get("m")) ? q.get("m") : "" };
@@ -4529,7 +4589,7 @@ if (deep && deep !== "menu" && screens[deep]) {
 }
 else { const startId = document.documentElement.dataset.start; if (startId && screens[startId]) show(startId); }
 // inline onclick="show(...)" buttons are the only thing the page needs from outside
-window.show = show;
+window.show = show; window.__t=Object.assign(window.__t||{},{offerShare,win,report,rpc,srvOn,applyState,playStart,playFinish,todaysChallenges,get data(){return data},save,wk});
 })();
 </script>
 </body>
