@@ -486,6 +486,26 @@ html :is(button,.btn,input,select,textarea,header *,#nav *,.brand){font-family:v
 .pt-feat .ep-art{aspect-ratio:12/5;min-height:0!important;height:auto!important;align-self:center}
 .pt-feat{grid-template-columns:1fr minmax(180px,300px)!important}
 @media(max-width:650px){.ep-feature.pt-feat{grid-template-columns:1fr 130px!important}.pt-feat .ep-art{aspect-ratio:4/3}}
+/* ===== page background: layered glow + dot grid, sits behind everything ===== */
+html{background:#080d18!important}
+body{background:transparent!important;background-attachment:scroll!important}
+body[data-bg="grid"]{background:radial-gradient(circle at 50% 105%,rgba(255,47,214,.35),transparent 55%),linear-gradient(rgba(25,230,255,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(25,230,255,.14) 1px,transparent 1px)!important;background-size:100% 100%,46px 46px,46px 46px!important}
+html::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+   radial-gradient(900px 620px at 8% -8%,rgba(122,47,208,.55),transparent 62%),
+   radial-gradient(820px 600px at 96% 6%,rgba(25,200,255,.28),transparent 62%),
+   radial-gradient(1000px 700px at 72% 108%,rgba(255,47,214,.30),transparent 62%),
+   radial-gradient(700px 500px at 20% 95%,rgba(53,20,140,.6),transparent 65%),
+   linear-gradient(180deg,#0b1122 0%,#090e1b 100%)}
+html::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.7;
+  background-image:radial-gradient(rgba(190,210,255,.10) 1px,transparent 1.3px);background-size:26px 26px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 25%,transparent 85%);mask-image:radial-gradient(ellipse at 50% 40%,#000 25%,transparent 85%)}
+/* floating number/emoji layer: visible now, but kept soft so it never fights the content */
+#sky span:not(.tw):not(.mx):not(.bub){opacity:.13}
+/* let the glow show through the header and sidebar */
+header{background:rgba(11,18,31,.78)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#nav{background:rgba(13,21,34,.80)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+@media(max-width:650px){#nav{background:rgba(13,21,34,.95)!important}}
 </style>
 </head>
 <body>
