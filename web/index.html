@@ -738,7 +738,7 @@ const badgeRow = () => (data.badges || []).slice(-12).reverse().map(b =>
 // ---------- score sharing ----------
 function siteLink() { return location.protocol.startsWith("http") ? location.origin + location.pathname : ""; }
 let challenge = null;
-const UNIT = { guess: "tries", memory: "moves", reaction: "ms", words: "sec", runner: "m", shooter: "invaders", hop: "gates", neon: "m", penalty: "goals", derp: "pts", fight: "pts", clash: "pts", traffic: "m" };
+const UNIT = { guess: "tries", memory: "moves", reaction: "ms", words: "sec", runner: "m", shooter: "invaders", glory: "OVR", hop: "gates", neon: "m", penalty: "goals", derp: "pts", fight: "pts", clash: "pts", traffic: "m" };
 function challengeLink(o) {
   const base = siteLink(); if (!base) return "";
   const who = data.profile && data.profile.name ? data.profile.name.slice(0, 20) : "";
@@ -918,7 +918,7 @@ async function loadBoard(tab) {
 
 const NAV = [["menu", "\u{1F3E0}", "Home"], ["games", "\u{1F3AE}", "Games"], ["board", "\u{1F3C6}", "Leaderboard"], ["awards", "\u2B50", "Achievements"], ["daily", "\u{1F4C5}", "Daily Challenges"], ["compete", "\u{1F3C1}", "More"], ["shop", "\u{1F6CD}\uFE0F", "Shop"], ["profile", "\u{1F464}", "Profile"], ["customize", "\u{1F3A8}", "Style"]];
 const SECTION = { menu: "menu", games: "games", guess: "games", snake: "games", ttt: "games", tttmode: "games", tttroom: "games", tttplay: "games", tttsearch: "games", tttranked: "games",
-  memory: "games", breaker: "games", whack: "games", reaction: "games", "2048": "games", shadow: "games", neon: "games", penalty: "games", derp: "games", fight: "games", clash: "games", hop: "games", runner: "games", shooter: "games", traffic: "games", words: "games", box: "games", quest: "games", boss: "games",
+  memory: "games", breaker: "games", whack: "games", reaction: "games", "2048": "games", shadow: "games", neon: "games", penalty: "games", glory: "games", derp: "games", fight: "games", clash: "games", hop: "games", runner: "games", shooter: "games", traffic: "games", words: "games", box: "games", quest: "games", boss: "games",
   compete: "compete", board: "board", tttrank: "compete", weekly: "compete", shop: "shop", profile: "profile", awards: "awards", customize: "customize", settings: "customize" };
 function buildNav() {
   $("nav").innerHTML = NAV.map(([id, icon, label]) => `<button data-s="${id}"><span>${icon}</span>${label}</button>`).join("")
@@ -1045,6 +1045,7 @@ const CARDS = {
   fight: { c: "#ff5a3c", name: "Street Brawl", logo: "\u{1F94A}", anim: '<div class="fga"><i></i><b></b></div>' },
   derp: { c: "#16d6c4", name: "Derp Mart", logo: "\u{1F6D2}", anim: '<div class="dma"><b></b><i></i></div>' },
   penalty: { c: "#2bd96b", name: "Penalty Shootout", logo: "\u26BD", anim: '<div class="pka"><i></i><b></b></div>' },
+  glory: { c: "#c6ff2e", name: "Road to Glory", logo: "\u{1F3DF}\uFE0F", anim: "" },
   neon: { c: "#ff2fd6", name: "Neon Rush", logo: "\u{1F6E3}\uFE0F", anim: '<div class="nra"><i></i><b></b></div>' },
   traffic: { c: "#2dd4ff", name: "Highway Rush", logo: "\u{1F3CD}\uFE0F", anim: '<div class="hra"><i></i><b></b></div>' },
   hop: { c: "#ffd36b", name: "Sky Hop", logo: "\u{1F424}", anim: '<div class="hpa"><i></i><b></b></div>' },
@@ -1054,11 +1055,11 @@ const CARDS = {
     anim: `<div class="qst"><b>\u2694\uFE0F</b><i>7</i></div>` },
   boss: { c: "#ff5c5c", name: "Number Boss", logo: "\u{1F479}", anim: `<div class="eyes"><i></i><i></i></div>` }
 };
-const THUMB = { guess: "sneaky-number", snake: "number-snake", ttt: "vanishing-tic-tac-toe", memory: "memory-match", breaker: "brick-breaker", whack: "whack-a-mole", reaction: "reaction-rush", "2048": "2048", shadow: "shadow-walk", box: "box-pusher", words: "word-hunt", clash: "world-clash", fight: "street-brawl", derp: "derp-mart", penalty: "penalty-shootout", neon: "neon-rush", hop: "sky-hop", runner: "moon-runner", shooter: "star-defender", traffic: "highway-rush", quest: "number-quest", boss: "number-boss" };
+const THUMB = { guess: "sneaky-number", snake: "number-snake", ttt: "vanishing-tic-tac-toe", memory: "memory-match", breaker: "brick-breaker", whack: "whack-a-mole", reaction: "reaction-rush", "2048": "2048", shadow: "shadow-walk", box: "box-pusher", words: "word-hunt", clash: "world-clash", fight: "street-brawl", derp: "derp-mart", penalty: "penalty-shootout", glory: "road-to-glory", neon: "neon-rush", hop: "sky-hop", runner: "moon-runner", shooter: "star-defender", traffic: "highway-rush", quest: "number-quest", boss: "number-boss" };
 const thumbImg = (id, cls = "thumb") => THUMB[id] ? `<img class="${cls}" src="thumbnails/${THUMB[id]}.webp?v=2" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.parentNode.classList.add('noimg');this.remove()">` : "";
-const GAME_CAT = { guess: "puzzle", "2048": "puzzle", shadow: "puzzle", neon: "action", penalty: "action", fight: "action", clash: "action", derp: "horror", hop: "action", runner: "action", shooter: "action", traffic: "action", words: "puzzle", box: "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
-const NEW_GAMES = ["clash", "fight", "derp", "penalty", "neon", "hop", "runner", "shooter", "words", "traffic"];
-const ALL_IDS = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "shadow", "box", "words", "neon", "penalty", "derp", "fight", "clash", "hop", "runner", "shooter", "traffic", "quest"];
+const GAME_CAT = { guess: "puzzle", "2048": "puzzle", shadow: "puzzle", neon: "action", penalty: "action", glory: "action", fight: "action", clash: "action", derp: "horror", hop: "action", runner: "action", shooter: "action", traffic: "action", words: "puzzle", box: "puzzle", memory: "puzzle", snake: "action", breaker: "action", whack: "action", reaction: "action", ttt: "strategy", quest: "story", boss: "story" };
+const NEW_GAMES = ["glory", "clash", "fight", "derp", "penalty", "neon", "hop", "runner", "shooter", "words", "traffic"];
+const ALL_IDS = ["guess", "snake", "ttt", "memory", "breaker", "whack", "reaction", "2048", "shadow", "box", "words", "neon", "penalty", "glory", "derp", "fight", "clash", "hop", "runner", "shooter", "traffic", "quest"];
 const CAT_NAMES = { puzzle: "Puzzle", action: "Action", horror: "Horror", strategy: "Strategy", story: "Story" };
 const favs = () => (data.fav = (data.fav || []).filter(id => CARDS[id]));
 function toggleFav(id) {
@@ -1107,7 +1108,7 @@ function bindPortal(cat, initialQ) {
 }
 
 // ---------- home page: featured game, events, recently played ----------
-const FEATURED_POOL = ["guess", "snake", "ttt", "memory", "breaker", "whack", "2048", "box", "words", "hop", "runner", "shooter", "neon", "penalty", "derp", "fight", "clash", "traffic"];
+const FEATURED_POOL = ["guess", "snake", "ttt", "memory", "breaker", "whack", "2048", "box", "words", "hop", "runner", "shooter", "neon", "penalty", "glory", "derp", "fight", "clash", "traffic"];
 const FEATURED_BONUS = 25;
 const dayNumber = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 const featuredId = () => FEATURED_POOL[dayNumber() % FEATURED_POOL.length];
@@ -4540,6 +4541,40 @@ derp() {
   bt.onclick = () => setFs(!fs);
   cleanup = () => { clearInterval(tm); document.removeEventListener("fullscreenchange", onFs); window.__musicHold = false; Sound.refresh(); };
   if (window.__t) window.__t.derp = { get active() { return active; }, get sess() { return sess; }, finish, get fs() { return fs; } };
+},
+glory() {
+  panel("Road to Glory", `<style>
+    #rgw{position:relative;width:100%;margin:0 auto;height:min(80vh,820px);min-height:460px}
+    #rgw iframe{width:100%;height:100%;border:0;border-radius:10px;background:#070b17;display:block}
+    #rgw.fs{position:fixed;inset:0;z-index:9999;height:100vh;height:100dvh;min-height:0;margin:0;background:#070b17;display:flex;flex-direction:column}
+    #rgw.fs iframe{flex:1;min-height:0;border-radius:0}
+    #rgb{display:block;margin:0 0 0 auto}
+    #rgw.fs #rgb{margin:6px 8px 6px auto}
+  </style>
+    <p>Create your footballer, train, unlock skills, play league matches and earn a bigger transfer. Each match pays coins.</p>
+    <div id="rgw"><button id="rgb" type="button">&#9974; Full screen</button><iframe id="rgi" src="/road-to-glory.html" title="Road to Glory: Player Career" allow="fullscreen" allowfullscreen></iframe></div>
+    <p id="msg"></p><button onclick="show('menu')">Back</button>`);
+  const w = $("rgw"), fr = $("rgi"), bt = $("rgb");
+  let fs = false, real = false;
+  window.__musicHold = true; Sound.refresh();
+  function finish(m) {
+    if (current !== "glory" || !m) return;
+    const n = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+    const coins = 1 + n(m.goals, 3) * 2 + n(m.assists, 2) + (m.won ? 2 : 0);
+    const r = finishAction("glory", n(m.ovr, 99), null, () => coins);
+    say(r.reward ? `Match reward: +${r.reward} coins` : "You've reached today's coin limit for Road to Glory.");
+  }
+  const hook = () => { try { fr.contentWindow.onGloryMatch = finish; } catch (e) { } };
+  fr.onload = hook;
+  function setFs(on) {
+    fs = on; w.classList.toggle("fs", on); document.documentElement.classList.toggle("fslock", on); bt.innerHTML = on ? "&#10005; Exit full screen" : "&#9974; Full screen";
+    if (on) { fsExit = () => setFs(false); try { const p = w.requestFullscreen && w.requestFullscreen({ navigationUI: "hide" }); real = !!p; if (p && p.catch) p.catch(() => { real = false; }); } catch (e) { real = false; } }
+    else { if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) { } } real = false; fsExit = null; }
+  }
+  const onFs = () => { if (fs && real && !document.fullscreenElement) setFs(false); };
+  document.addEventListener("fullscreenchange", onFs);
+  bt.onclick = () => setFs(!fs);
+  cleanup = () => { document.removeEventListener("fullscreenchange", onFs); window.__musicHold = false; Sound.refresh(); };
 },
 hop() {
   const CW = 360, CH = 540, G = 1400, FLAP = -430, SP = 150, GAP = 150, EVERY = 190;

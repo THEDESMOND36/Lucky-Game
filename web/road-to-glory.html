@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Road to Glory: Player Career</title>
+<meta name="claude:search" content="A 3D football (soccer) player career game in the style of a sports broadcast. Customize your footballer in a tunnel locker room, train, unlock a skill tree, play simulated league matches and earn transfers. A FIFA-like career mode with fictional clubs.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;1,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070b17;--panel:#111a30cc;--line:#ffffff1c;--text:#eef3ff;--mute:#93a0c0;--lime:#c6ff2e;--cyan:#27e3ff;--bad:#ff5c77;--cond:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#1b2a55,transparent),var(--bg);color:var(--text);font:15px/1.45 Barlow,system-ui,sans-serif;min-height:100vh}
+h2,h3{font-family:var(--cond);text-transform:uppercase;letter-spacing:.06em;margin:0 0 10px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:#1c2745;border:1px solid var(--line);border-radius:6px;padding:8px 14px}
+button:hover:not(:disabled){border-color:var(--cyan)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.primary{background:var(--lime);color:#0a1020;border:0;font:800 italic 20px var(--cond);text-transform:uppercase;letter-spacing:.05em}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.mute{color:var(--mute);font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 18px;border-bottom:2px solid var(--lime);background:#050813}
+.logo{font:800 italic 24px var(--cond);text-transform:uppercase}.logo b{color:var(--lime)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;font:700 17px var(--cond);text-transform:uppercase;letter-spacing:.05em}
+nav button[aria-selected=true]{border-color:var(--cyan);color:var(--cyan)}
+#meta{margin-left:auto;display:flex;gap:14px;align-items:center;font:600 15px var(--cond);text-transform:uppercase;flex-wrap:wrap}
+.xpbar{width:110px;height:7px;background:#ffffff1a;border-radius:4px;overflow:hidden}.xpbar i{display:block;height:100%;background:var(--lime)}
+.shell{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px;padding:16px;max-width:1360px;margin:auto}
+@media(max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}}
+.view[hidden]{display:none}
+</style>
+<header>
+  <div class="logo">Road to <b>Glory</b></div>
+  <nav role="tablist">
+    <button role="tab" data-tab="locker">Locker Room</button>
+    <button role="tab" data-tab="hub">Career Hub</button>
+    <button role="tab" data-tab="skills">Skill Tree</button>
+    <button role="tab" data-tab="transfers">Transfers <span id="offerBadge"></span></button>
+  </nav>
+  <div id="meta"></div>
+</header>
+
+<div class="shell">
+<main>
+
+<style>
+.locker{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+@media(max-width:1100px){.locker{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;height:580px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#050813;touch-action:pan-y;cursor:grab}
+@media(max-width:600px){#stage{height:430px}}
+#stage canvas{display:block}
+#stage .msg{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;color:var(--mute)}
+.views{position:absolute;bottom:10px;left:10px;right:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.views button{background:#070b17cc;font-size:13px;padding:5px 10px}
+.field{margin-bottom:12px}.field>span{display:block;font:700 14px var(--cond);text-transform:uppercase;color:var(--mute);margin-bottom:5px}
+.field input[type=text],.field input[type=number],.field select{width:100%;background:#0a1122;border:1px solid var(--line);border-radius:6px;padding:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{padding:5px 11px}
+.chips button[aria-pressed=true]{background:var(--cyan);color:#06101f;border-color:var(--cyan)}
+.swatch{width:30px;height:30px;padding:0!important;border-radius:50%;border:2px solid #ffffff40}
+.chips .swatch[aria-pressed=true]{border:3px solid var(--lime);transform:scale(1.12)}
+</style>
+<section class="view locker" id="view-locker">
+  <div id="stage">
+    <div class="msg" id="stageMsg">Loading 3D locker room…</div>
+    <div class="views">
+      <button data-cam="front">Front</button><button data-cam="back">Back</button><button data-cam="face">Face</button>
+      <button data-cam="spin">Auto-spin</button>
+    </div>
+  </div>
+  <div class="panel" id="customizer"></div>
+</section>
+
+<style>
+.hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px;align-items:start}
+.hero{grid-column:1/-1;background:linear-gradient(115deg,#17244c,#0d1428 60%,#10301f);display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+.fixture{font:800 italic 30px var(--cond);text-transform:uppercase;line-height:1.1}
+.hero .primary{font-size:28px;padding:16px 30px;box-shadow:0 0 30px #c6ff2e55}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 4px;text-align:right;border-bottom:1px solid var(--line)}th{color:var(--mute);font:600 13px var(--cond)}
+td:nth-child(2),th:nth-child(2){text-align:left}tr.me{background:#c6ff2e1f;font-weight:600}
+.dot{box-shadow:0 0 0 1px #ffffff80;display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.meter{position:relative;height:16px;border-radius:8px;background:#ffffff14;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--lime));transition:width .6s}
+.meter s{position:absolute;top:0;bottom:0;width:2px;background:#000a}
+.roles{display:grid;grid-template-columns:25fr 25fr 30fr 20fr;font:700 13px var(--cond);text-transform:uppercase;color:var(--mute)}.roles .on{color:var(--lime)}
+.stats{display:flex;gap:18px;flex-wrap:wrap}.stats b{display:block;font:800 28px var(--cond)}
+</style>
+<section class="view" id="view-hub" hidden></section>
+
+<style>
+.tree{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.branch{display:flex;flex-direction:column;align-items:stretch}
+.node{width:100%;text-align:left;padding:9px 10px;font-size:13px}.node b{display:block;font:700 16px var(--cond);text-transform:uppercase}
+.node.owned{background:#c6ff2e22;border-color:var(--lime)}.node.owned:disabled{opacity:1}
+.stem{width:2px;height:14px;background:var(--line);margin:auto}
+.fork{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:start}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.slot{border:1px dashed var(--cyan);border-radius:8px;padding:10px;min-height:56px;text-align:center;font:700 16px var(--cond);text-transform:uppercase}
+.perks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.perk{text-align:left}.perk[aria-pressed=true]{border-color:var(--cyan);background:#27e3ff22}
+</style>
+<section class="view" id="view-skills" hidden></section>
+
+<style>
+.offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.offer{border-top:5px solid var(--c)}.offer.open{box-shadow:0 0 24px #c6ff2e33}
+.ok{color:var(--lime)}.no{color:var(--bad)}
+</style>
+<section class="view" id="view-transfers" hidden></section>
+</main>
+
+<style>
+aside{display:flex;flex-direction:column;gap:12px;align-items:center}
+.card{width:260px;border-radius:22px 22px 80px 80px;padding:18px 18px 34px;color:#201703;background:linear-gradient(155deg,#fff2b8,#d9ad3c 45%,#f6dc83 70%,#a87d1d);box-shadow:0 14px 40px #0009,inset 0 0 0 3px #fff6;font-family:var(--cond)}
+.card .top{display:flex;justify-content:space-between;align-items:flex-start}
+.card .ovr{font:800 62px/.9 var(--cond)}.card .pos{font:700 22px var(--cond);text-align:center}
+.card .ids{text-align:right;font-weight:700;text-transform:uppercase;font-size:15px}
+.card .name{text-align:center;font:800 italic 28px var(--cond);text-transform:uppercase;border-block:2px solid #20170355;margin:8px 0;overflow-wrap:anywhere}
+.card .six{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;padding:0 22px;font-size:20px;font-weight:600}.card .six b{font-weight:800;margin-right:8px}
+#radar{width:100%;max-width:290px}#radar text{fill:var(--mute);font:700 12px var(--cond)}
+</style>
+<aside>
+  <div class="card" id="card"></div>
+  <div class="panel" style="width:100%;text-align:center"><svg id="radar" viewBox="-130 -115 260 230" role="img" aria-label="Stat radar"></svg></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
+    <button id="saveBtn">Save</button><button id="loadBtn">Load</button><button id="resetBtn">New career</button>
+  </div>
+</aside>
+</div>
+
+<style>
+.overlay{position:fixed;inset:0;background:#02040bd9;display:grid;place-items:center;padding:14px;z-index:10}.overlay[hidden]{display:none}
+.modal{width:min(600px,100%);max-height:92vh;overflow:auto;background:#0f1730}
+.score{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;text-align:center;font:700 19px var(--cond);text-transform:uppercase}.score b{font:800 46px var(--cond);color:var(--lime)}
+#ticker{height:220px;overflow:auto;border-block:1px solid var(--line);margin:10px 0;padding:6px 0}#ticker p{margin:3px 0}#ticker .mine{color:var(--lime);font-weight:600}
+.bar{position:relative;height:30px;background:#ffffff14;border-radius:6px;overflow:hidden;margin:14px 0}
+.bar .zone{position:absolute;top:0;bottom:0;background:#c6ff2e66}.bar .mark{position:absolute;top:0;bottom:0;width:6px;background:#fff}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--lime);color:#0a1020;font-weight:600;padding:9px 18px;border-radius:8px;z-index:20;max-width:90vw}#toast:empty{display:none}
+</style>
+<div class="overlay" id="overlay" hidden><div class="panel modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+
+<!-- ===================== 1. DATA + CAREER RULES (no DOM, no 3D) ===================== -->
+<script id="core">
+const G = window.G = {};
+G.STATS = ['PAC','SHO','PAS','DRI','DEF','PHY'];
+G.POS = { // weights for OVR, and starting shape, in STATS order
+  ST:{w:[.20,.35,.08,.17,.02,.18],d:[2,5,-6,1,-25,2]},
+  CAM:{w:[.12,.18,.30,.30,.03,.07],d:[0,0,6,6,-22,-7]},
+  LW:{w:[.30,.18,.17,.28,.02,.05],d:[7,0,0,6,-24,-6]},
+  CM:{w:[.10,.12,.30,.20,.15,.13],d:[-2,-4,4,2,-3,0]},
+  CB:{w:[.15,.02,.08,.05,.45,.25],d:[-3,-20,-7,-10,8,7]}};
+G.ARCH = {'Finisher':[0,7,-2,1,-3,0],'Speedster':[8,-1,-2,3,-2,-3],'Playmaker':[-2,-2,7,4,-1,-4],'Box-to-Box':[0,-3,0,-2,5,6]};
+G.NATIONS = {Argentina:'ARG',Brazil:'BRA',Croatia:'CRO',England:'ENG',France:'FRA',Germany:'GER',Ghana:'GHA',India:'IND',Italy:'ITA',Japan:'JPN',Mexico:'MEX',Morocco:'MAR',Netherlands:'NED',Nigeria:'NGA',Norway:'NOR',Portugal:'POR','South Korea':'KOR',Spain:'ESP',Uruguay:'URU',USA:'USA'};
+G.SKINS = ['#f6d3b8','#e8b894','#cf9a72','#a9714b','#7d4e32','#4f301f'];
+G.HAIRS = ['Bald','Buzz','Short','Flat Top','Mohawk','Afro','Long','Man Bun'];
+G.HAIRCOLORS = ['#14100d','#3b2416','#7a4a22','#c99a4b','#e8d9a8','#a8361c','#2aa9e0'];
+G.KITS = ['#e8334a','#1f6feb','#0fa968','#ffd21f','#f4f6fb','#14161f','#7b3fe4','#ff7a1a'];
+G.CLUBS = [ // strength drives the table and transfer requirements
+  ['Harbour City',64,'#1f6feb'],['Ashford Rovers',66,'#0fa968'],['Ironvale United',68,'#ff7a1a'],['Kingsmere Town',70,'#ffd21f'],['Northgate Athletic',72,'#7b3fe4'],
+  ['Redcliff Wanderers',74,'#e8334a'],['Sterling Park',76,'#f4f6fb'],['Belmont Royals',79,'#2aa9e0'],['Valmont FC',82,'#14161f'],['Aurora Galacticos',85,'#c99a4b']
+].map(([name,str,color],id)=>({id,name,str,color}));
+
+const n = (id,cat,name,cost,req,fx)=>({id,cat,name,cost,req,fx});
+G.NODES = [
+  n('pac1','Pace','Quick Feet',1,null,{PAC:3}), n('pac2','Pace','Explosive Start',2,'pac1',{PAC:4,DRI:2}), n('pac3','Pace','Recovery Run',2,'pac1',{PAC:4,DEF:3}),
+  n('sho1','Shooting','Clean Strike',1,null,{SHO:3}), n('sho2','Shooting','Box Instinct',2,'sho1',{SHO:4,PHY:1}), n('sho3','Shooting','Long Range',2,'sho1',{SHO:4,PAS:1}), n('sho4','Shooting','Clinical',3,'sho2',{SHO:6,DRI:2}),
+  n('pas1','Passing','Crisp Pass',1,null,{PAS:3}), n('pas2','Passing','Vision',2,'pas1',{PAS:4,DRI:1}), n('pas3','Passing','Press Reading',2,'pas1',{PAS:3,DEF:4}), n('pas4','Passing','Maestro',3,'pas2',{PAS:6,DRI:2}),
+  n('dri1','Dribbling','Close Control',1,null,{DRI:3}), n('dri2','Dribbling','Body Feint',2,'dri1',{DRI:4,PAC:1}), n('dri3','Dribbling','Shielding',2,'dri1',{DRI:3,PHY:3}), n('dri4','Dribbling','Trickster',3,'dri2',{DRI:6,PAC:2}),
+  n('phy1','Physical','Conditioning',1,null,{PHY:3,DEF:2}), n('phy2','Physical','Powerhouse',2,'phy1',{PHY:5,SHO:1}), n('phy3','Physical','Ball Winner',2,'phy1',{DEF:6,PHY:2})];
+G.PERKS = [
+  {id:'poacher',name:'Poacher',node:'sho2',fx:{SHO:3},desc:'More goals from close range'},
+  {id:'distance',name:'Distance Shooter',node:'sho3',fx:{SHO:2,PAS:1},desc:'Extra long-range strikes'},
+  {id:'threaded',name:'Threaded Pass',node:'pas2',fx:{PAS:3},desc:'More assists'},
+  {id:'speed',name:'Speed Dribbler',node:'dri2',fx:{DRI:2,PAC:2},desc:'More chances created on the run'},
+  {id:'engine',name:'Engine',node:'phy1',fx:{PHY:3,DEF:1},desc:'More minutes and defensive work'},
+  {id:'aerial',name:'Aerial Threat',node:'phy2',fx:{PHY:2,SHO:2,DEF:1},desc:'Headed goals and clearances'}];
+
+G.WEEKS = 18; G.TRAIN_LIMIT = 3;
+G.clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd = (a,b)=>a+Math.random()*(b-a), pick = a=>a[Math.random()*a.length|0];
+const emptyTable = ()=>G.CLUBS.map(c=>({id:c.id,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}));
+G.newState = ()=>({v:1,
+  player:{name:'Alex Rivera',nation:'England',pos:'ST',arch:'Finisher',skin:G.SKINS[1],hair:'Short',hairColor:G.HAIRCOLORS[1],kit:G.CLUBS[0].color,number:19},
+  club:0,level:1,xp:0,sp:2,skills:[],perks:[null,null,null],trust:35,season:1,week:1,age:17,trained:0,cooldown:0,
+  ratings:[],career:{apps:0,goals:0,assists:0},table:emptyTable(),log:[]});
+
+/* ---- ratings ---- */
+G.stats = s=>{
+  const P=G.POS[s.player.pos], A=G.ARCH[s.player.arch];
+  const raw=G.STATS.map((_,i)=>67+P.d[i]+A[i]);
+  const shift=67-raw.reduce((t,v,i)=>t+v*P.w[i],0); // every build starts at exactly 67 OVR
+  const out={};
+  G.STATS.forEach((k,i)=>out[k]=raw[i]+shift+(s.level-1)*.4);
+  const add=fx=>{for(const k in fx)out[k]+=fx[k]};
+  G.NODES.forEach(x=>s.skills.includes(x.id)&&add(x.fx));
+  G.PERKS.forEach(x=>s.perks.includes(x.id)&&add(x.fx));
+  for(const k in out)out[k]=G.clamp(out[k],1,99);
+  return out;
+};
+G.ovr = s=>{const st=G.stats(s);return Math.round(G.STATS.reduce((t,k,i)=>t+st[k]*G.POS[s.player.pos].w[i],0))};
+G.xpNeed = level=>200+(level-1)*60;
+G.addXP = (s,xp)=>{let ups=0;s.xp+=xp;while(s.xp>=G.xpNeed(s.level)){s.xp-=G.xpNeed(s.level);s.level++;s.sp+=2;ups++}return ups};
+G.role = t=>t>=80?'Captain':t>=50?'Starter':t>=25?'Sub':'Reserve';
+G.form = s=>s.ratings.length?s.ratings.reduce((a,b)=>a+b,0)/s.ratings.length:6;
+
+/* ---- skills ---- */
+G.canBuy = (s,x)=>!s.skills.includes(x.id)&&s.sp>=x.cost&&(!x.req||s.skills.includes(x.req));
+G.buy = (s,id)=>{const x=G.NODES.find(z=>z.id===id);if(!x||!G.canBuy(s,x))return false;s.sp-=x.cost;s.skills.push(id);return true};
+G.togglePerk = (s,id)=>{
+  const at=s.perks.indexOf(id);if(at>=0){s.perks[at]=null;return true}
+  const p=G.PERKS.find(z=>z.id===id),free=s.perks.indexOf(null);
+  if(!p||!s.skills.includes(p.node)||free<0)return false;
+  s.perks[free]=id;return true;
+};
+
+/* ---- league ---- */
+G.fixtures = week=>{ // circle method, double round robin
+  const r=(week-1)%9, ring=[9,8,7,6,5,4,3,2,1]; // weaker sides first
+  const order=[0,...ring.slice(r),...ring.slice(0,r)];
+  return [0,1,2,3,4].map(i=>{let a=order[i],b=order[9-i];if((r+i)%2)[a,b]=[b,a];return week>9?[b,a]:[a,b]});
+};
+G.standings = s=>[...s.table].sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf||a.id-b.id);
+const poisson = l=>{let k=0,p=1,L=Math.exp(-l);do{k++;p*=Math.random()}while(p>L);return Math.min(k-1,7)};
+G.score = (mine,theirs,home)=>poisson(G.clamp(1.3*Math.exp((mine-theirs+(home?2:-2))/18),.25,4));
+const record = (row,f,a)=>{row.p++;row.gf+=f;row.ga+=a;if(f>a){row.w++;row.pts+=3}else if(f<a)row.l++;else{row.d++;row.pts++}};
+
+/* ---- match context + result: the contract any match engine uses ---- */
+G.matchContext = s=>{
+  const pair=G.fixtures(s.week).find(p=>p.includes(s.club)), home=pair[0]===s.club;
+  const club=G.CLUBS[s.club], opponent=G.CLUBS[home?pair[1]:pair[0]], role=G.role(s.trust);
+  let minutes={Reserve:15,Sub:30,Starter:80,Captain:90}[role];
+  if(s.perks.includes('engine'))minutes=Math.min(90,minutes+10);
+  return {season:s.season,week:s.week,home,club,opponent,role,minutes,enters:(role==='Reserve'||role==='Sub')?90-minutes:0,
+    player:{...s.player,ovr:G.ovr(s),stats:G.stats(s),perks:s.perks.filter(Boolean)}};
+};
+// result: {goalsFor,goalsAgainst,goals,assists,rating}
+G.applyResult = (s,ctx,r)=>{
+  const before={ovr:G.ovr(s),trust:s.trust,role:G.role(s.trust)};
+  G.fixtures(s.week).forEach(([h,a])=>{
+    let hg,ag;
+    if(h===s.club||a===s.club){hg=h===s.club?r.goalsFor:r.goalsAgainst;ag=h===s.club?r.goalsAgainst:r.goalsFor}
+    else{hg=G.score(G.CLUBS[h].str,G.CLUBS[a].str,true);ag=G.score(G.CLUBS[a].str,G.CLUBS[h].str,false)}
+    record(s.table[h],hg,ag);record(s.table[a],ag,hg);
+  });
+  const xp=Math.round(G.clamp(60+(r.rating-5)*45+r.goals*50+r.assists*35,40,450)*(ctx.minutes<45?.8:1));
+  const levels=G.addXP(s,xp);
+  s.trust=Math.round(G.clamp(s.trust+G.clamp((r.rating-6.4)*7,-8,12),0,100));
+  s.ratings=[...s.ratings,r.rating].slice(-5);
+  s.career.apps++;s.career.goals+=r.goals;s.career.assists+=r.assists;
+  s.log=[{w:s.week,opp:ctx.opponent.name,f:r.goalsFor,a:r.goalsAgainst,r:r.rating,g:r.goals,as:r.assists},...s.log].slice(0,5);
+  s.trained=0;s.cooldown=Math.max(0,s.cooldown-1);
+  let seasonEnd=null;
+  if(s.week>=G.WEEKS){
+    const place=G.standings(s).findIndex(x=>x.id===s.club)+1;
+    seasonEnd={season:s.season,place};
+    s.season++;s.week=1;s.age++;s.table=emptyTable();
+  }else s.week++;
+  return {xp,levels,trust:s.trust-before.trust,oldRole:before.role,role:G.role(s.trust),ovr:G.ovr(s)-before.ovr,seasonEnd};
+};
+
+/* ---- transfers ---- */
+G.offers = s=>G.CLUBS.filter(c=>c.str>G.CLUBS[s.club].str).map(c=>{
+  const needOvr=c.str-1, needForm=Math.round((6.5+(c.str-66)*.04)*10)/10, ovr=G.ovr(s), form=G.form(s);
+  const open=ovr>=needOvr&&form>=needForm&&s.ratings.length>=3&&!s.cooldown;
+  return {club:c,needOvr,needForm,open,ovrOk:ovr>=needOvr,formOk:form>=needForm&&s.ratings.length>=3};
+});
+G.transfer = (s,id)=>{
+  const o=G.offers(s).find(x=>x.club.id===id);if(!o||!o.open)return false;
+  s.club=id;s.trust=42;s.cooldown=4;s.player.kit=o.club.color;return true;
+};
+
+/* ---- persistence ---- */
+G.KEY='road-to-glory-v1';
+G.sanitize = d=>{ // never trust stored data
+  const s=G.newState(); if(!d||d.v!==1)return s;
+  const p=d.player||{}, q=s.player, one=(v,list,def)=>list.includes(v)?v:def, int=(v,a,b,def)=>Number.isFinite(v)?G.clamp(Math.round(v),a,b):def;
+  q.name=String(p.name??q.name).slice(0,18);
+  q.nation=one(p.nation,Object.keys(G.NATIONS),q.nation);q.pos=one(p.pos,Object.keys(G.POS),q.pos);q.arch=one(p.arch,Object.keys(G.ARCH),q.arch);
+  q.skin=one(p.skin,G.SKINS,q.skin);q.hair=one(p.hair,G.HAIRS,q.hair);q.hairColor=one(p.hairColor,G.HAIRCOLORS,q.hairColor);
+  q.kit=one(p.kit,[...G.KITS,...G.CLUBS.map(c=>c.color)],q.kit);q.number=int(p.number,1,99,q.number);
+  for(const [k,a,b] of [['club',0,9],['level',1,99],['xp',0,1e5],['sp',0,999],['trust',0,100],['season',1,99],['week',1,G.WEEKS],['age',17,99],['trained',0,3],['cooldown',0,4]])s[k]=int(d[k],a,b,s[k]);
+  if(Array.isArray(d.skills))s.skills=G.NODES.map(x=>x.id).filter(id=>d.skills.includes(id));
+  if(Array.isArray(d.perks))s.perks=[0,1,2].map(i=>G.PERKS.some(x=>x.id===d.perks[i]&&s.skills.includes(x.node))?d.perks[i]:null);
+  if(Array.isArray(d.ratings))s.ratings=d.ratings.filter(Number.isFinite).slice(-5);
+  for(const k in s.career)s.career[k]=int(d.career?.[k],0,1e5,0);
+  if(Array.isArray(d.table)&&d.table.length===10)s.table=emptyTable().map((r,i)=>{for(const k of ['p','w','d','l','gf','ga','pts'])r[k]=int(d.table[i]?.[k],0,999,0);return r});
+  if(Array.isArray(d.log))s.log=d.log.slice(0,5).map(x=>({w:int(x?.w,1,G.WEEKS,1),opp:String(x?.opp??'').slice(0,30),f:int(x?.f,0,20,0),a:int(x?.a,0,20,0),r:Number(x?.r)||6,g:int(x?.g,0,20,0),as:int(x?.as,0,20,0)}));
+  return s;
+};
+G.save = s=>{try{localStorage.setItem(G.KEY,JSON.stringify(s));return true}catch{return false}};
+G.load = ()=>{try{const t=localStorage.getItem(G.KEY);return t?G.sanitize(JSON.parse(t)):null}catch{return null}};
+
+/* ---- simulated match (pure) ---- */
+G.simulate = ctx=>{
+  const {stats:st,pos,perks,ovr}=ctx.player, has=id=>perks.includes(id), share=ctx.minutes/90;
+  const boost=(ovr-ctx.club.str)*.3*share;
+  const goalsFor=G.score(ctx.club.str+boost,ctx.opponent.str,ctx.home), goalsAgainst=G.score(ctx.opponent.str,ctx.club.str+boost,!ctx.home);
+  const scoreP=G.clamp({ST:.42,LW:.28,CAM:.24,CM:.14,CB:.06}[pos]*(1+(st.SHO-67)/45)+(has('poacher')?.07:0)+(has('distance')?.05:0)+(has('aerial')?.04:0),.02,.75);
+  const assistP=G.clamp({ST:.16,LW:.28,CAM:.34,CM:.25,CB:.07}[pos]*(1+(st.PAS-67)/45)+(has('threaded')?.1:0),.02,.7);
+  const minute=()=>Math.ceil(rnd(ctx.enters,ctx.enters+ctx.minutes));
+  const events=[];let goals=0,assists=0,actions=0;
+  for(let i=0;i<goalsFor;i++){
+    const m=Math.ceil(rnd(1,90)), on=m>ctx.enters&&m<=ctx.enters+ctx.minutes, roll=Math.random();
+    let text=`GOAL for ${ctx.club.name}.`, mine=false;
+    if(on&&roll<scoreP){goals++;mine=true;text=`GOAL! ${ctx.player.name} ${pick(has('distance')?['rifles one in from 25 yards','finds the top corner']:['slots it past the keeper','buries it first time','heads it home'])}!`}
+    else if(on&&roll<scoreP+assistP){assists++;mine=true;text=`GOAL! ${ctx.player.name} supplies the assist.`}
+    events.push({m,us:1,mine,text});
+  }
+  for(let i=0;i<goalsAgainst;i++)events.push({m:Math.ceil(rnd(1,90)),them:1,text:`${ctx.opponent.name} score.`});
+  const key={ST:'PAC',LW:'DRI',CAM:'PAS',CM:'PAS',CB:'DEF'}[pos];
+  const tries=Math.max(1,Math.round((5+(has('speed')?1:0)+(has('engine')?1:0))*share));
+  for(let i=0;i<tries;i++){
+    const good=Math.random()<G.clamp(.55+(st[key]-67)/60,.2,.92);actions+=good?1:-.6;
+    const lines=pos==='CB'?[['wins a crucial tackle','clears the danger'],['is beaten to the ball','mistimes a challenge']]:[['beats his marker','plays a clever pass','forces a fine save'],['loses possession','drags a shot wide']];
+    events.push({m:minute(),mine:true,text:`${ctx.player.name} ${pick(lines[good?0:1])}.`});
+  }
+  let rating=6.1+goals*1+assists*.7+actions*.13+Math.sign(goalsFor-goalsAgainst)*.3+(ovr-ctx.opponent.str)*.015+rnd(-.35,.35);
+  if(pos==='CB'&&!goalsAgainst)rating+=.7*share;
+  rating=Math.round(G.clamp(rating,4,10)*10)/10;
+  if(ctx.enters)events.push({m:ctx.enters,mine:true,text:`${ctx.player.name} comes off the bench.`});
+  events.sort((a,b)=>a.m-b.m);
+  return {goalsFor,goalsAgainst,goals,assists,rating,events};
+};
+</script>
+
+<!-- ===================== 2. UI + SCREENS ===================== -->
+<script id="ui">
+const $=q=>document.querySelector(q), $$=q=>[...document.querySelectorAll(q)];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S=G.load()||G.newState(), tab='locker';
+const persist=()=>G.save(S);
+let toastTimer;const toast=t=>{$('#toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',2600)};
+
+/* ---- modal ---- */
+let cleanup=null;
+function openModal(html){closeModal();$('#modal').innerHTML=html;$('#overlay').hidden=false;$('#modal button')?.focus()}
+function closeModal(){cleanup?.();cleanup=null;$('#overlay').hidden=true}
+
+/* ---- match engine slot: Part 2 calls G.registerMatchEngine ----
+   engine.play(ctx, commit): call commit(result) once at full time; it applies the
+   result to the career, saves, and returns the rewards to show. */
+G.engine={play(ctx,commit){
+  const res=G.simulate(ctx), rewards=commit(res);
+  const H=ctx.home?ctx.club:ctx.opponent, A=ctx.home?ctx.opponent:ctx.club;
+  openModal(`<h3>Matchweek ${ctx.week} · ${ctx.role}, ${ctx.minutes} minutes</h3>
+    <div class="score"><span>${H.name}</span><b id="sc">0 – 0</b><span>${A.name}</span></div>
+    <div class="mute" id="clock" style="text-align:center">0'</div><div id="ticker" aria-live="polite"></div>
+    <div id="full"></div><button id="skip">Skip to full time</button>`);
+  let m=0,i=0,us=0,them=0,timer;
+  const step=()=>{
+    m++;
+    while(i<res.events.length&&res.events[i].m<=m){const e=res.events[i++];us+=e.us||0;them+=e.them||0;
+      $('#ticker').insertAdjacentHTML('afterbegin',`<p class="${e.mine?'mine':''}">${e.m}' ${esc(e.text)}</p>`)}
+    $('#sc').textContent=ctx.home?`${us} – ${them}`:`${them} – ${us}`;$('#clock').textContent=m+"'";
+    if(m>=90){clearInterval(timer);finish()}
+  };
+  const finish=()=>{
+    $('#clock').textContent='Full time';$('#skip').remove();
+    $('#full').innerHTML=`<div class="stats"><div>Rating<b>${res.rating.toFixed(1)}</b></div><div>Goals<b>${res.goals}</b></div><div>Assists<b>${res.assists}</b></div><div>XP<b>+${rewards.xp}</b></div><div>Trust<b>${rewards.trust>0?'+':''}${rewards.trust}</b></div></div>
+      <p>${rewards.levels?`Level up. +${rewards.levels*2} skill points. `:''}${rewards.role!==rewards.oldRole?`Your squad role is now ${rewards.role}. `:''}${rewards.seasonEnd?`Season ${rewards.seasonEnd.season} over: your club finished #${rewards.seasonEnd.place}.`:''}</p>
+      <button class="primary" id="done">Continue</button>`;
+    $('#done').onclick=()=>{closeModal();render()};$('#done').focus();
+  };
+  timer=setInterval(step,75);cleanup=()=>clearInterval(timer);
+  $('#skip').onclick=()=>{while(m<90)step()};
+}};
+G.registerMatchEngine=e=>G.engine=e;
+G.refresh=()=>render(); // engines call this after closing their own screen
+function playMatch(){
+  const ctx=G.matchContext(S);let done=null;
+  G.engine.play(ctx,res=>{if(!done){done=G.applyResult(S,ctx,res);persist();
+    try{window.onGloryMatch?.({goals:res.goals,assists:res.assists,won:res.goalsFor>res.goalsAgainst,rating:res.rating,ovr:G.ovr(S)})}catch(e){console.warn(e)} // arcade coin reward
+  }return done});
+}
+
+/* ---- training drill ---- */
+function train(){
+  if(S.trained>=G.TRAIN_LIMIT)return;
+  S.trained++;persist();render(); // the session counts once it starts
+  openModal(`<h3>Timing drill</h3><p class="mute">Hit Strike (or Space) while the white marker is inside the green zone. 5 balls.</p>
+    <div class="bar"><div class="zone" id="zone"></div><div class="mark" id="mark"></div></div>
+    <p id="drillMsg">Ball 1 of 5</p><button class="primary" id="strike">Strike</button> <button id="quit">End drill</button>`);
+  let ball=0,xp=0,hits=0,x=0,dir=1,speed=.7,zone,w=.2,last=performance.now(),raf,live=true;
+  const newZone=()=>{zone=Math.random()*(1-w);$('#zone').style.cssText=`left:${zone*100}%;width:${w*100}%`};
+  const loop=t=>{const dt=Math.min(.05,(t-last)/1000);last=t;x+=dir*speed*dt;if(x>1){x=1;dir=-1}if(x<0){x=0;dir=1}$('#mark').style.left=`calc(${x*100}% - 3px)`;raf=requestAnimationFrame(loop)};
+  const end=()=>{
+    if(!live)return;live=false;cancelAnimationFrame(raf);
+    const ups=G.addXP(S,xp), trust=hits>=4?2:hits>=3?1:0;S.trust=Math.min(100,S.trust+trust);persist();render();
+    $('#drillMsg').textContent=`${hits}/5 on target. +${xp} XP${trust?`, +${trust} manager trust`:''}${ups?', level up!':''}`;
+    $('#strike').remove();$('#quit').textContent='Close';
+  };
+  const strike=()=>{
+    if(!live)return;
+    const hit=x>=zone&&x<=zone+w;if(hit){hits++;xp+=16}else xp+=3;
+    ball++;if(ball>=5)return end();
+    $('#drillMsg').textContent=`${hit?'On target':'Missed'}. Ball ${ball+1} of 5`;speed+=.15;w-=.022;newZone();
+  };
+  const key=e=>{if(e.code==='Space'&&live){e.preventDefault();if(!e.repeat)strike()}};
+  addEventListener('keydown',key);
+  cleanup=()=>{live=false;cancelAnimationFrame(raf);removeEventListener('keydown',key)};
+  $('#strike').onclick=strike;$('#quit').onclick=()=>{live?end():closeModal()};
+  newZone();raf=requestAnimationFrame(loop);$('#strike').focus();
+}
+
+/* ---- player card + radar ---- */
+function renderCard(){
+  const p=S.player,st=G.stats(S);
+  $('#card').innerHTML=`<div class="top"><div><div class="ovr">${G.ovr(S)}</div><div class="pos">${p.pos}</div></div>
+    <div class="ids">#${p.number}<br>${G.NATIONS[p.nation]}<br>${G.CLUBS[S.club].name}<br>${p.arch}</div></div>
+    <div class="name">${esc(p.name||'Unnamed')}</div>
+    <div class="six">${['PAC','DRI','SHO','DEF','PAS','PHY'].map(k=>`<span><b>${Math.round(st[k])}</b>${k}</span>`).join('')}</div>`;
+  animateRadar(G.STATS.map(k=>st[k]));
+}
+const pt=(i,r)=>{const a=-Math.PI/2+i*Math.PI/3;return [(Math.cos(a)*r).toFixed(1),(Math.sin(a)*r).toFixed(1)]};
+const poly=vals=>vals.map((v,i)=>pt(i,v).join()).join(' ');
+$('#radar').innerHTML=[25,50,75,90].map(r=>`<polygon points="${poly(Array(6).fill(r))}" fill="none" stroke="#ffffff1f"/>`).join('')+
+  G.STATS.map((k,i)=>{const [x,y]=pt(i,107);return `<line x2="${pt(i,90)[0]}" y2="${pt(i,90)[1]}" stroke="#ffffff1f"/><text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle">${k}</text>`}).join('')+
+  '<polygon id="shape" fill="#c6ff2e44" stroke="#c6ff2e" stroke-width="2"/>';
+let shown=[0,0,0,0,0,0],radarRaf;
+function animateRadar(target){
+  cancelAnimationFrame(radarRaf);const from=[...shown],t0=performance.now();
+  const step=t=>{const k=matchMedia('(prefers-reduced-motion:reduce)').matches?1:G.clamp((t-t0)/500,0,1),e=1-(1-k)**3;
+    shown=from.map((v,i)=>v+(target[i]-v)*e);$('#shape').setAttribute('points',poly(shown.map(v=>v*.9)));if(k<1)radarRaf=requestAnimationFrame(step)};
+  radarRaf=requestAnimationFrame(step);
+}
+
+/* ---- customizer ---- */
+function renderCustomizer(){
+  const p=S.player,locked=S.career.apps>0;
+  const chips=(key,list,dis)=>`<div class="chips">${list.map(v=>`<button data-set="${key}" data-val="${v}" aria-pressed="${p[key]===v}" ${dis?'disabled':''}>${v}</button>`).join('')}</div>`;
+  const sw=(key,list,label)=>`<div class="chips">${list.map((v,i)=>`<button class="swatch" style="background:${v}" data-set="${key}" data-val="${v}" aria-pressed="${p[key]===v}" aria-label="${label} ${i+1}"></button>`).join('')}</div>`;
+  const f=(l,h)=>`<div class="field"><span>${l}</span>${h}</div>`;
+  $('#customizer').innerHTML=`<h2>Create your pro</h2>
+    ${f('Name',`<input type="text" id="pname" maxlength="18" value="${esc(p.name)}" aria-label="Name">`)}
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px">
+    ${f('Nationality',`<select id="pnation" aria-label="Nationality">${Object.keys(G.NATIONS).map(x=>`<option ${x===p.nation?'selected':''}>${x}</option>`).join('')}</select>`)}
+    ${f('Squad no.',`<input type="number" id="pnum" min="1" max="99" value="${p.number}" aria-label="Squad number">`)}</div>
+    ${f('Preferred position',chips('pos',Object.keys(G.POS),locked))}
+    ${f('Archetype',chips('arch',Object.keys(G.ARCH),locked))}
+    ${locked?'<p class="mute">Position and archetype are locked after your debut. Start a new career to change them.</p>':''}
+    ${f('Skin tone',sw('skin',G.SKINS,'Skin tone'))}
+    ${f('Hair style',chips('hair',G.HAIRS))}
+    ${f('Hair colour',sw('hairColor',G.HAIRCOLORS,'Hair colour'))}
+    ${f('Kit colour',sw('kit',G.KITS,'Kit colour'))}
+    <button class="primary" data-go="hub" style="width:100%">Go to Career Hub</button>`;
+}
+const changed=()=>{persist();renderCard();G.avatar?.update(S.player)};
+$('#customizer').addEventListener('input',e=>{
+  if(e.target.id==='pname')S.player.name=e.target.value;
+  else if(e.target.id==='pnation')S.player.nation=e.target.value;
+  else if(e.target.id==='pnum'){const v=parseInt(e.target.value,10);if(!(v>=1&&v<=99))return;S.player.number=v}
+  else return;
+  changed();
+});
+$('#customizer').addEventListener('change',e=>{if(e.target.id==='pnum')e.target.value=S.player.number});
+
+/* ---- hub ---- */
+function renderHub(){
+  const c=G.CLUBS[S.club],ctx=G.matchContext(S),role=G.role(S.trust);
+  $('#view-hub').innerHTML=`<div class="hub">
+  <div class="panel hero"><div><div class="mute">Season ${S.season} · Matchweek ${S.week} of ${G.WEEKS} · ${ctx.home?'Home':'Away'}</div>
+      <div class="fixture">${c.name} <span class="mute">vs</span> ${ctx.opponent.name}</div>
+      <div class="mute">You are a ${role}: about ${ctx.minutes} minutes. Opponent strength ${ctx.opponent.str}.</div></div>
+    <button class="primary" data-act="play">▶ Play Next Match</button></div>
+  <div class="panel"><h3><span class="dot" style="background:${c.color}"></span>${c.name} · Manager Trust ${S.trust}/100</h3>
+    <div class="meter" role="meter" aria-valuenow="${S.trust}" aria-valuemin="0" aria-valuemax="100" aria-label="Manager trust"><i style="width:${S.trust}%"></i><s style="left:25%"></s><s style="left:50%"></s><s style="left:80%"></s></div>
+    <div class="roles">${['Reserve','Sub','Starter','Captain'].map(r=>`<span class="${r===role?'on':''}">${r}</span>`).join('')}</div>
+    <div class="stats" style="margin-top:14px"><div>Form<b>${S.ratings.length?G.form(S).toFixed(1):'–'}</b></div><div>Apps<b>${S.career.apps}</b></div><div>Goals<b>${S.career.goals}</b></div><div>Assists<b>${S.career.assists}</b></div><div>Age<b>${S.age}</b></div></div>
+    <p><button data-act="train" ${S.trained>=G.TRAIN_LIMIT?'disabled':''}>Train (${G.TRAIN_LIMIT-S.trained} left this week)</button></p>
+    <h3>Recent matches</h3>${S.log.map(m=>`<div>MW${m.w}: ${m.f}–${m.a} v ${esc(m.opp)} <span class="mute">· rating ${m.r.toFixed(1)} · ${m.g}G ${m.as}A</span></div>`).join('')||'<div class="mute">Your debut is waiting.</div>'}</div>
+  <div class="panel"><h3>League table</h3><table><tr><th>#</th><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>
+    ${G.standings(S).map((r,i)=>`<tr class="${r.id===S.club?'me':''}"><td>${i+1}</td><td><span class="dot" style="background:${G.CLUBS[r.id].color}"></span>${G.CLUBS[r.id].name}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf-r.ga}</td><td>${r.pts}</td></tr>`).join('')}</table></div></div>`;
+}
+
+/* ---- skills ---- */
+function renderSkills(){
+  const node=id=>{const x=G.NODES.find(z=>z.id===id),own=S.skills.includes(id),locked=x.req&&!S.skills.includes(x.req);
+    return `<button class="node ${own?'owned':''}" data-buy="${id}" ${G.canBuy(S,x)?'':'disabled'}><b>${x.name}</b>${Object.entries(x.fx).map(([k,v])=>`+${v} ${k}`).join(' ')}<br><span class="mute">${own?'✓ Unlocked':locked?'Needs '+G.NODES.find(z=>z.id===x.req).name:x.cost+' SP'}</span></button>`};
+  const cats=['Pace','Shooting','Passing','Dribbling','Physical'];
+  $('#view-skills').innerHTML=`<div class="panel"><h2>Skill tree · ${S.sp} skill points · ${S.skills.length}/18</h2><p class="mute">Each level gives 2 points and a small boost to every stat.</p>
+    <div class="tree">${cats.map(cat=>{const l=G.NODES.filter(x=>x.cat===cat),[root,a,b,cap]=l.map(x=>x.id);
+      return `<div class="branch"><h3>${cat}</h3>${node(root)}<div class="stem"></div><div class="fork"><div>${node(a)}${cap?'<div class="stem"></div>'+node(cap):''}</div><div>${node(b)}</div></div></div>`}).join('')}</div></div>
+    <div class="panel" style="margin-top:16px"><h2>Perk slots</h2>
+    <div class="slots">${S.perks.map((id,i)=>`<div class="slot">${id?G.PERKS.find(p=>p.id===id).name:`<span class="mute">Slot ${i+1} empty</span>`}</div>`).join('')}</div>
+    <div class="perks">${G.PERKS.map(p=>{const on=S.perks.includes(p.id),ok=S.skills.includes(p.node),full=!S.perks.includes(null);
+      return `<button class="perk" data-perk="${p.id}" aria-pressed="${on}" ${on||(ok&&!full)?'':'disabled'}><b>${p.name}</b><br>${Object.entries(p.fx).map(([k,v])=>`+${v} ${k}`).join(' ')} · ${p.desc}<br><span class="mute">${on?'Equipped, tap to remove':!ok?'Unlock '+G.NODES.find(n=>n.id===p.node).name:full?'Slots full':'Tap to equip'}</span></button>`}).join('')}</div></div>`;
+}
+
+/* ---- transfers ---- */
+function renderTransfers(){
+  const offers=G.offers(S),chk=(ok,t)=>`<div class="${ok?'ok':'no'}">${ok?'✓':'✗'} ${t}</div>`;
+  $('#view-transfers').innerHTML=`<div class="panel"><h2>Transfer offers</h2><p class="mute">Your OVR ${G.ovr(S)} · form ${S.ratings.length?G.form(S).toFixed(1):'–'} (last 5 matches, at least 3 needed)${S.cooldown?` · you just moved: window reopens in ${S.cooldown} matches`:''}</p>
+    <div class="offers">${offers.map(o=>`<div class="panel offer ${o.open?'open':''}" style="--c:${o.club.color}"><h3>${o.club.name}</h3><div class="mute">Strength ${o.club.str}</div>
+      ${chk(o.ovrOk,'OVR '+o.needOvr)}${chk(o.formOk,'Form '+o.needForm.toFixed(1))}
+      <button class="${o.open?'primary':''}" data-sign="${o.club.id}" ${o.open?'':'disabled'}>${o.open?'Sign contract':'No offer yet'}</button></div>`).join('')||'<p>You play for the biggest club in the league. Win it.</p>'}</div></div>`;
+}
+
+/* ---- shell ---- */
+function render(){
+  const need=G.xpNeed(S.level),open=G.offers(S).filter(o=>o.open).length;
+  $('#meta').innerHTML=`<span>Lvl ${S.level}</span><span class="xpbar" title="${S.xp}/${need} XP"><i style="width:${S.xp/need*100}%"></i></span><span>${S.xp}/${need} XP</span><span>${S.sp} SP</span>`;
+  $('#offerBadge').textContent=open?`(${open})`:'';
+  $$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+  $$('.view').forEach(v=>v.hidden=v.id!=='view-'+tab);
+  ({locker:renderCustomizer,hub:renderHub,skills:renderSkills,transfers:renderTransfers})[tab]();
+  renderCard();G.avatar?.update(S.player);G.avatar?.setActive(tab==='locker');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+  if(d.tab||d.go){tab=d.tab||d.go;render();if(d.go)scrollTo(0,0)}
+  else if(d.set){S.player[d.set]=d.val;persist();render();$(`[data-set="${d.set}"][data-val="${d.val}"]`)?.focus({preventScroll:true})}
+  else if(d.act==='play')playMatch();
+  else if(d.act==='train')train();
+  else if(d.buy){if(G.buy(S,d.buy)){persist();render();toast('Skill unlocked')}}
+  else if(d.perk){if(G.togglePerk(S,d.perk)){persist();render()}}
+  else if(d.sign){if(G.transfer(S,+d.sign)){persist();tab='hub';render();toast('Welcome to '+G.CLUBS[S.club].name)}}
+  else if(d.cam)G.avatar?.view(d.cam);
+});
+$('#saveBtn').onclick=()=>toast(persist()?'Career saved in this browser':'This browser is blocking storage, so the career cannot be saved');
+$('#loadBtn').onclick=()=>{const s=G.load();if(!s)return toast('No saved career found');S=s;render();toast('Career loaded')};
+$('#resetBtn').onclick=()=>{
+  openModal(`<h3>Start a new career?</h3><p>This replaces your saved career. It cannot be undone.</p><button class="primary" id="yes">Start over</button> <button id="no">Keep my career</button>`);
+  $('#yes').onclick=()=>{closeModal();S=G.newState();persist();tab='locker';render()};$('#no').onclick=closeModal;
+};
+G.getPlayer=()=>S.player;
+render();
+</script>
+
+<!-- ===================== 3. 3D LOCKER ROOM + AVATAR ===================== -->
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"}}
+</script>
+<script type="module">
+const msg=document.getElementById('stageMsg'), fail=()=>msg.textContent='The 3D preview could not start (WebGL or the three.js download is unavailable). The rest of the career still works.';
+try{
+const THREE=await import('three');
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+stage.prepend(renderer.domElement);msg.remove();
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x050813);scene.fog=new THREE.Fog(0x050813,7,16);
+const camera=new THREE.PerspectiveCamera(36,1,.1,50);
+
+const mat=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.75,...o});
+const glow=color=>new THREE.MeshBasicMaterial({color});
+function mesh(geo,m,parent,x=0,y=0,z=0){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=!m.isMeshBasicMaterial;o.receiveShadow=true;parent.add(o);return o}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const capsule=(r,l)=>new THREE.CapsuleGeometry(r,l,6,16);
+const ball=(r,...a)=>new THREE.SphereGeometry(r,28,20,...a);
+const cyl=(a,b,h,open)=>new THREE.CylinderGeometry(a,b,h,28,1,open);
+
+/* ---- room: floor, lockers, bench, tunnel mouth, lights ---- */
+mesh(new THREE.PlaneGeometry(20,20),mat(0x111a2e,{roughness:.45,metalness:.3}),scene).rotation.x=-Math.PI/2;
+mesh(cyl(.95,1.05,.08),mat(0x1b2745,{metalness:.5,roughness:.35}),scene,0,.04,0);
+mesh(new THREE.TorusGeometry(.97,.012,8,80),glow(0xc6ff2e),scene,0,.085,0).rotation.x=Math.PI/2;
+const wall=mat(0x0c1428), wood=mat(0x22304f), trim=glow(0x27e3ff);
+for(const side of [-1,1]){
+  mesh(box(3.6,3.6,.2),wall,scene,side*2.95,1.8,-3);
+  for(let i=0;i<3;i++){const x=side*(1.75+i*.95);
+    mesh(box(.86,2.3,.3),wood,scene,x,1.15,-2.75);
+    mesh(box(.7,.04,.05),trim,scene,x,2.18,-2.57);
+    mesh(box(.46,.6,.06),mat(i%2?0xdfe6f5:0x35528f),scene,x,1.55,-2.57); // hanging shirts
+  }
+  mesh(box(3,.1,.55),mat(0x8a6b45),scene,side*2.7,.5,-2.35);
+  mesh(box(.07,3.2,.07),glow(0xc6ff2e),scene,side*1.18,1.6,-2.85);
+}
+mesh(box(2.4,.07,.07),glow(0xc6ff2e),scene,0,3.2,-2.85);
+// view down the tunnel: a painted pitch under floodlights
+const cv=document.createElement('canvas');cv.width=256;cv.height=384;const g=cv.getContext('2d');
+const sky=g.createLinearGradient(0,0,0,230);sky.addColorStop(0,'#04081a');sky.addColorStop(1,'#31518f');g.fillStyle=sky;g.fillRect(0,0,256,384);
+for(let i=0;i<500;i++){g.fillStyle=`hsl(${Math.random()*360} 40% ${30+Math.random()*40}%)`;g.fillRect(Math.random()*256,150+Math.random()*70,2,2)}
+for(let i=0;i<8;i++){g.fillStyle=i%2?'#1e8f46':'#24a552';g.fillRect(0,225+i*i*2.6,256,i*6+8)}
+for(const x of [30,128,226]){const r=g.createRadialGradient(x,60,1,x,60,45);r.addColorStop(0,'#fff');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(x-45,15,90,90)}
+const view=new THREE.CanvasTexture(cv);view.colorSpace=THREE.SRGBColorSpace;
+mesh(new THREE.PlaneGeometry(2.3,3.15),new THREE.MeshBasicMaterial({map:view,fog:false}),scene,0,1.6,-3);
+
+scene.add(new THREE.HemisphereLight(0xbcd2ff,0x141a2a,1.1));
+const key=new THREE.SpotLight(0xffffff,70,14,.55,.6);key.position.set(1.6,4.6,2.8);key.target.position.set(0,.9,0);
+key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0005;key.shadow.normalBias=.02;scene.add(key,key.target);
+const rim=new THREE.DirectionalLight(0x27e3ff,1.6);rim.position.set(-3,3,-2);scene.add(rim);
+const fill=new THREE.DirectionalLight(0xffffff,.6);fill.position.set(-1,2,3);scene.add(fill);
+const beam=mesh(cyl(.25,1.1,4.6,true),new THREE.MeshBasicMaterial({color:0x9fc4ff,transparent:true,opacity:.045,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}),scene,0,2.35,0);
+beam.castShadow=beam.receiveShadow=false;
+
+/* ---- articulated player ---- */
+const M={skin:mat(0xe8b894,{roughness:.6}),hair:mat(0x3b2416,{roughness:.9}),kit:mat(0x1f6feb),trim:mat(0xffffff),short:mat(0xffffff),sock:mat(0x1f6feb),boot:mat(0x15181f,{roughness:.35}),sole:mat(0xc6ff2e),eye:mat(0x111111)};
+const player=new THREE.Group();player.position.y=.08;scene.add(player);
+const joint=(parent,x,y,z=0)=>{const j=new THREE.Group();j.position.set(x,y,z);parent.add(j);return j};
+const hips=joint(player,0,.95);
+mesh(cyl(.165,.175,.2),M.short,hips,0,.02).scale.z=.7;
+const spine=joint(hips,0,.1);
+mesh(cyl(.225,.165,.5),M.kit,spine,0,.25).scale.z=.62;
+mesh(ball(.225,0,Math.PI*2,0,Math.PI/2),M.kit,spine,0,.5).scale.set(1,.45,.62);
+mesh(cyl(.167,.167,.035),M.trim,spine,0,.01).scale.z=.64;
+const neck=joint(spine,0,.57);
+mesh(cyl(.062,.07,.13),M.skin,neck,0,.04);
+mesh(new THREE.TorusGeometry(.076,.016,8,28),M.trim,neck,0,.015).rotation.x=Math.PI/2;
+const head=joint(neck,0,.21);
+mesh(ball(.135),M.skin,head).scale.set(.94,1.1,.98);
+for(const s of [-1,1]){
+  mesh(ball(.028),M.skin,head,s*.128,0,0).scale.z=.6;
+  mesh(ball(.014),M.eye,head,s*.046,.012,.124);
+  mesh(box(.05,.011,.012),M.hair,head,s*.047,.05,.127);
+}
+mesh(ball(.022),M.skin,head,0,-.02,.132);
+mesh(box(.055,.009,.008),mat(0x7a3b35),head,0,-.068,.118);
+const arms=[-1,1].map(s=>{
+  const sh=joint(spine,s*.245,.46);
+  mesh(ball(.082),M.kit,sh);
+  mesh(capsule(.062,.15),M.kit,sh,0,-.11);
+  mesh(cyl(.066,.066,.03),M.trim,sh,0,-.2);
+  const el=joint(sh,0,-.29);
+  mesh(ball(.052),M.skin,el);
+  mesh(capsule(.046,.2),M.skin,el,0,-.11);
+  mesh(ball(.05),M.skin,el,0,-.28).scale.set(.8,1.15,1);
+  sh.rotation.z=s*.13;return {sh,el,s};
+});
+for(const s of [-1,1]){
+  const hip=joint(hips,s*.1,-.04);hip.rotation.z=s*.045;
+  mesh(capsule(.068,.3),M.skin,hip,0,-.2);
+  mesh(cyl(.097,.09,.25),M.short,hip,0,-.11);
+  const knee=joint(hip,0,-.42);
+  mesh(ball(.062),M.skin,knee);
+  mesh(cyl(.068,.047,.36),M.sock,knee,0,-.23);
+  mesh(cyl(.07,.07,.035),M.trim,knee,0,-.07);
+  const foot=joint(knee,0,-.42);
+  mesh(capsule(.058,.13),M.boot,foot,0,0,.05).rotation.x=Math.PI/2;
+  mesh(box(.11,.025,.23),M.sole,foot,0,-.052,.05);
+}
+/* shirt number + name decals */
+const decal=(w,h,cw,ch,z,y,ry)=>{const c=document.createElement('canvas');c.width=cw;c.height=ch;
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+  const p=mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.8}),spine,0,y,z);p.rotation.y=ry;p.castShadow=false;return {c,t}};
+const backD=decal(.3,.36,256,307,-.146,.28,Math.PI), frontD=decal(.11,.11,128,128,.144,.31,0);
+function paint(d,name,num,ink){
+  const x=d.c.getContext('2d'),W=d.c.width,H=d.c.height;x.clearRect(0,0,W,H);x.fillStyle=ink;x.textAlign='center';x.textBaseline='middle';
+  if(name!==null){x.font='700 40px "Barlow Condensed", sans-serif';x.fillText(name.toUpperCase(),W/2,34,W-10);x.font='800 210px "Barlow Condensed", sans-serif';x.fillText(num,W/2,185,W-10)}
+  else{x.font='800 100px "Barlow Condensed", sans-serif';x.fillText(num,W/2,H/2,W)}
+  d.t.needsUpdate=true;
+}
+/* hair styles (crown sits on a head of radius ~0.135) */
+const hairGroup=joint(head,0,0);
+const cap=(r,theta,tilt=-.42)=>{const o=mesh(ball(r,0,Math.PI*2,0,theta),M.hair,hairGroup,0,.008,-.004);o.rotation.x=tilt;o.scale.set(.96,1.11,1);return o};
+function setHair(style){
+  hairGroup.children.forEach(o=>o.geometry.dispose());hairGroup.clear();
+  if(style==='Bald')return;
+  if(style==='Buzz')cap(.1375,1.3);
+  else if(style==='Short'){cap(.146,1.4);mesh(ball(.07),M.hair,hairGroup,.015,.13,.055).scale.set(1.4,.55,1)}
+  else if(style==='Flat Top'){cap(.139,1.35);mesh(cyl(.108,.118,.085),M.hair,hairGroup,0,.15,-.005)}
+  else if(style==='Mohawk'){cap(.137,1.2);for(let i=0;i<7;i++){const a=-.9+i*.34;mesh(box(.04,.085,.06),M.hair,hairGroup,0,Math.cos(a)*.16,-Math.sin(a)*.145).rotation.x=-a}}
+  else if(style==='Afro')mesh(ball(.18),M.hair,hairGroup,0,.1,-.055);
+  else if(style==='Long'){cap(.149,1.45);mesh(capsule(.075,.13),M.hair,hairGroup,0,-.04,-.095).scale.set(1.55,1,.7)}
+  else if(style==='Man Bun'){cap(.142,1.4);mesh(ball(.058),M.hair,hairGroup,0,.14,-.095)}
+}
+let hairNow='';
+function update(p){
+  M.skin.color.set(p.skin);M.hair.color.set(p.hairColor);M.kit.color.set(p.kit);M.sock.color.set(p.kit);
+  const c=new THREE.Color(p.kit), light=new THREE.Color(p.kit).getHSL({},THREE.SRGBColorSpace).l>.55, ink=light?'#10142a':'#ffffff';
+  M.trim.color.set(ink);M.short.color.set(light?'#14182a':'#f1f4fb');
+  if(p.hair!==hairNow)setHair(hairNow=p.hair);
+  paint(backD,p.name,p.number,ink);paint(frontD,null,p.number,ink);
+}
+
+/* ---- drag to rotate, view presets ---- */
+let yaw=-.25,vel=0,spin=false,dragging=false,lastX=0,face=false,active=true;
+const el=renderer.domElement;
+el.addEventListener('pointerdown',e=>{dragging=true;spin=false;lastX=e.clientX;el.setPointerCapture(e.pointerId)});
+el.addEventListener('pointermove',e=>{if(!dragging)return;vel=(e.clientX-lastX)*.012;yaw+=vel;lastX=e.clientX});
+for(const t of ['pointerup','pointercancel'])el.addEventListener(t,()=>dragging=false);
+const views=v=>{if(v==='spin'){spin=!spin;return}spin=false;vel=0;face=v==='face';yaw=v==='back'?Math.PI:0};
+const camPos=new THREE.Vector3(0,1.35,4.6), look=new THREE.Vector3(0,1.02,0), lookNow=look.clone();
+camera.position.copy(camPos);
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);resize();
+
+const timer=new THREE.Timer();timer.connect(document);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function frame(){
+  timer.update();const dt=Math.min(timer.getDelta(),.05),t=still?0:timer.getElapsed();
+  if(spin)yaw+=dt*.8;else if(!dragging){yaw+=vel;vel*=.9}
+  player.rotation.y+=(yaw-player.rotation.y)*Math.min(1,dt*10);
+  spine.scale.y=1+Math.sin(t*2)*.008;head.rotation.y=Math.sin(t*.6)*.12;
+  arms.forEach(a=>{a.sh.rotation.x=Math.sin(t*1.4+a.s)*.035;a.el.rotation.x=-.16-Math.sin(t*2)*.03});
+  camPos.set(0,face?1.93:1.35,face?1.9:4.6);look.set(0,face?1.87:1.02,0);
+  const k=Math.min(1,dt*5);camera.position.lerp(camPos,k);lookNow.lerp(look,k);camera.lookAt(lookNow);
+  renderer.render(scene,camera);
+}
+const setActive=on=>{if(on===active&&renderer.info.render.frame)return;active=on;renderer.setAnimationLoop(on?frame:null)};
+G.avatar={update,view:views,setActive};
+update(G.getPlayer());renderer.setAnimationLoop(frame);
+setActive(!document.getElementById('view-locker').hidden);
+document.fonts?.ready.then(()=>update(G.getPlayer()));
+}catch(e){console.error(e);if(msg.isConnected)fail()}
+</script>
+</body>
+</html>
